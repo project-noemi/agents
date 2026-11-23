@@ -429,9 +429,9 @@
   },
   "versionId": "ac9eea79-2d73-4d9e-b188-48fb14d5fd00",
   "meta": {
-    "templateCredsSetupCompleted": true,
+    "templateCredsSetupCompleted": false,
     "instanceId": "REPLACE_WITH_YOUR_INSTANCE_ID"
   },
-  "id": "8oEHrt5nHzIqm87l",
+  "id": "scaledTicketTriageWebhookTemplate",
   "tags": []
 }

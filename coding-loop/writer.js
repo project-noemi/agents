@@ -9,12 +9,11 @@ const { withRetry } = require('../scripts/resilience_helpers.js');
 const { CONNECTION_STRING_RE, scanIssueBody } = require('./scan.js');
 const { httpError, modelRetryOptions } = require('./http.js');
 const {
-  GATEWAY_DEFAULTS, NEWPUSH_AI_GW, XAI_API, loadModelConfig, normalizeApiBase,
+  NEWPUSH_AI_GW, XAI_API, loadModelConfig, normalizeApiBase,
 } = require('../scripts/model-config.js');
 const { chatJson, listChatModels } = require('../scripts/model-chat.js');
 
 const NEWPUSH_AI_GW_V1 = `${NEWPUSH_AI_GW}/v1`;
-const DEFAULT_GW_GROK_MODEL = GATEWAY_DEFAULTS.code;
 const MAX_FILES = 20;
 const MAX_FILE_CHARS = 200000;
 
@@ -435,7 +434,6 @@ module.exports = {
   MAX_SOURCE_CHARS,
   XAI_API,
   NEWPUSH_AI_GW_V1,
-  DEFAULT_GW_GROK_MODEL,
   assertWriterKey,
   buildWriterPrompt,
   classifyGrok,

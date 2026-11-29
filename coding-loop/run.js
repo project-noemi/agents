@@ -78,6 +78,7 @@ const { critiquePlanLive, revisePlanLive } = require('./critic.js');
 const { assertWriterKey, draftChanges } = require('./writer.js');
 const { scanIssueBody, scanOutboundText } = require('./scan.js');
 const { loadModelConfig } = require('../scripts/model-config.js');
+const { emit: emitAuditLog } = require('../scripts/audit_logger.js');
 const { prepareReview } = require('./stage-d.js');
 const { resolveProfile } = require('./profile.js');
 
@@ -515,11 +516,6 @@ function repoMoved(actual, wanted) {
   return err;
 }
 
-/** GitHub REST payload form (pre-provider export). */
-function assertIssueInRepo(payload, repo) {
-  const actual = issueRepoOf(payload);
-  if (!actual || actual.toLowerCase() !== String(repo).toLowerCase()) throw repoMoved(actual, repo);
-}
 
 /**
  * WorkItem form: the forge-reported location must be the one we asked for.
@@ -869,13 +865,13 @@ async function runLoop({
       } else {
         // Types only, never the matched text: the audit log carries no secrets.
         const types = ((scanned && scanned.findings) || []).map((f) => f && f.type).filter(Boolean);
-        stderr.write(`${JSON.stringify({
+        emitAuditLog({
           task: 'Conductor comment outbound scan',
           inputs: [`issue=${display}`, `provider=${provider.id}`],
           actions: ['skip-comment'],
           risks: [`outbound scan ${(scanned && scanned.status) || 'failed'}${types.length ? `: ${types.join(',')}` : ''}`],
           result: 'comment-not-posted',
-        })}\n`);
+        }, { stream: stderr });
         risks.push('conductor comment withheld: outbound scan blocked it');
       }
     }
@@ -911,7 +907,7 @@ async function runLoop({
     stderr.write('✖ conductor token missing; left the issue label unchanged.\n');
   }
 
-  stderr.write(`${JSON.stringify({
+  emitAuditLog({
     task: 'Issue-loop Stage A through Stage C',
     inputs: [
       `issue=${display}`,
@@ -949,7 +945,7 @@ async function runLoop({
         : null,
     ].filter(Boolean),
     result: label || plan.label || intake.label,
-  })}\n`);
+  }, { stream: stderr });
   return {
     intake, plan, implementation, review,
   };
@@ -1014,7 +1010,6 @@ module.exports = {
   PLAN_FILE_VERSION,
   USAGE,
   activeLoopLabel,
-  assertIssueInRepo,
   assertItemInRepo,
   assertPlanInContent,
   assertPlanInGates,

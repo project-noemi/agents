@@ -43,6 +43,7 @@
 
 const { withRetry } = require('./resilience_helpers');
 const { resolveProducerToken, describeProducerTokenShape } = require('./agent-token.js');
+const { emit: emitAuditLog } = require('./audit_logger.js');
 
 const API_BASE = (process.env.GITHUB_API_URL || 'https://api.github.com').replace(/\/+$/, '');
 const EXPECTED_LOGIN = process.env.AGENT_GH_EXPECTED_LOGIN || 'noemi-agent';
@@ -60,7 +61,7 @@ function log(msg) {
 }
 
 function emitAudit() {
-  process.stderr.write(`${JSON.stringify(auditLog)}\n`);
+  emitAuditLog(auditLog);
 }
 
 function fail(msg, { risk } = {}) {

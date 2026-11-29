@@ -33,15 +33,6 @@ const REQUIRED_GLOBAL_SECTIONS = [
     '📝 Coding Standards'
 ];
 
-const REQUIRED_TEMPLATE_MARKERS = [
-    'GLOBAL_MANDATES',
-    'AGENT_INDEX',
-    'VALUE_LENS_INJECTIONS',
-    'OPERATING_PROFILE_INJECTIONS',
-    'SKILLS_INJECTIONS',
-    'MCP_INJECTIONS'
-];
-
 // CLAUDE.md and GEMINI.md are generated pointers, not injected catalogs
 // (Decision [2026-09-22-0001]). Hosts that honor `@path` includes load AGENTS.md.
 const CONTEXT_POINTER = '@AGENTS.md\n';
@@ -92,32 +83,6 @@ function readConfig(defaultConfigPath, configOverride) {
         activeMcps,
         activeSkills
     };
-}
-
-function injectBetween(content, startTag, endTag, payload) {
-    const startIndex = content.indexOf(startTag);
-    const endIndex = content.indexOf(endTag);
-
-    if (startIndex === -1 || endIndex === -1) {
-        throw new Error(`Template markers not found: ${startTag} / ${endTag}`);
-    }
-
-    const pre = content.slice(0, startIndex + startTag.length);
-    const post = content.slice(endIndex);
-    return `${pre}\n${payload}\n${post}`;
-}
-
-function extractBetweenMarkers(content, markerName) {
-    const startTag = `<!-- ${markerName}_START -->`;
-    const endTag = `<!-- ${markerName}_END -->`;
-    const startIndex = content.indexOf(startTag);
-    const endIndex = content.indexOf(endTag);
-
-    if (startIndex === -1 || endIndex === -1) {
-        throw new Error(`Marker pair not found: ${startTag} / ${endTag}`);
-    }
-
-    return content.slice(startIndex + startTag.length, endIndex).trim();
 }
 
 function extractTopLevelSections(markdown) {
@@ -863,7 +828,6 @@ module.exports = {
     REQUIRED_AGENT_SECTIONS,
     REQUIRED_GLOBAL_SECTIONS,
     REQUIRED_SKILL_SECTIONS,
-    REQUIRED_TEMPLATE_MARKERS,
     buildAgentIndex,
     buildFrameworkSection,
     buildGlobalMandates,
@@ -874,13 +838,11 @@ module.exports = {
     discoverAgents,
     discoverSkills,
     extractAgentHeadings,
-    extractBetweenMarkers,
     extractProhibitionParagraphs,
     extractSectionBody,
     extractTopLevelSections,
     findPlaceholderViolations,
     firstSentences,
-    injectBetween,
     rewriteRelativeLinks,
     parseCliArgs,
     readConfig

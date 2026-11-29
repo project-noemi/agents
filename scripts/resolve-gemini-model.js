@@ -51,6 +51,7 @@
 'use strict';
 
 const { getAccessToken, tokenSource } = require('./gcp-token.js');
+const { emit: emitAuditLog } = require('./audit_logger.js');
 
 const TIER_RANK = { pro: 300, flash: 200, 'flash-lite': 100 };
 const DEFAULT_FLOOR = process.env.GEMINI_REVIEW_FLOOR || 'pro';
@@ -538,7 +539,7 @@ async function main() {
   };
 
   // Audit log to stderr, payload to stdout, per CLAUDE.md.
-  process.stderr.write(`${JSON.stringify({
+  emitAuditLog({
     task: 'Resolve highest-capability Gemini model for review',
     inputs: [`floor=${args.floor}`, `allow_preview=${args.allowPreview}`, `prefer_pro_tier=${args.preferPro}`, `prefer_preview_pro=${args.preferPreviewPro}`, `backend=${cfg.backend}`, `auth=${tokenSource()}`],
     actions: [`listed ${available.length} models`, `ranked ${ranked.length} candidates`, `selected ${chosen.id}`],
@@ -547,7 +548,7 @@ async function main() {
       ...(tradeoff ? [tradeoff] : []),
     ],
     result: chosen.id,
-  })}\n`);
+  });
 
   if (tradeoff) process.stderr.write(`⚠ ${tradeoff}\n`);
   process.stdout.write(args.json ? `${JSON.stringify(result, null, 2)}\n` : `${chosen.id}\n`);

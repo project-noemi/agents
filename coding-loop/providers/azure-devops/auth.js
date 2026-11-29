@@ -98,10 +98,6 @@ function jwtIdentities(token) {
   }
 }
 
-/** The `oid` (else `appid`, else `azp`) claim of a JWT; see jwtIdentities. */
-function jwtIdentity(token) {
-  return jwtIdentities(token)[0] || null;
-}
 
 /**
  * Default Entra mint: client-credentials (secret) or client-assertion
@@ -366,7 +362,6 @@ module.exports = {
   createCredentialResolver,
   isGuid,
   jwtIdentities,
-  jwtIdentity,
   mintEntraToken,
   registeredTenants,
 };

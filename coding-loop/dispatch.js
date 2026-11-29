@@ -15,6 +15,7 @@ const { resolveProducerToken } = require('../scripts/agent-token.js');
 const { isCarvedOut, isSafeRepoPath } = require('./paths.js');
 const { neutralizeForgeRefs } = require('./prompt-data.js');
 const { scanOutboundText } = require('./scan.js');
+const { emit: emitAuditLog } = require('../scripts/audit_logger.js');
 const {
   createGithubProvider, githubCredential, provider: defaultGithub,
 } = require('./providers/github/index.js');
@@ -197,13 +198,13 @@ async function openImplementationPr({
   // Outbound scan of what the PR will publish, before anything is written.
   const scanned = scanImpl(`${prepared.title}\n${prepared.body}`);
   if (!scanned || scanned.status !== 'APPROVED') {
-    stderr.write(`${JSON.stringify({
+    emitAuditLog({
       task: 'Stage C open PR',
       inputs: [`repo=${display}`, `issue=${slugIssue(issue)}`, `provider=${forge.id}`],
       actions: ['outbound-scan'],
       risks: ['PR title/body matched a credential or PII pattern; nothing was pushed'],
       result: 'pr-body-blocked',
-    })}\n`);
+    }, { stream: stderr });
     return { ...prepared, status: 'refused', reason: 'pr-body-blocked', opened: false };
   }
 

@@ -81,7 +81,7 @@ Failure handling, in order:
    (`PROVIDER_CONFIG`). A typo in a fallback no longer waits for the preferred
    provider to fail. Repeated names run once.
 2. **Retry on the same provider.** 429, 5xx, and network failures retry with
-   exponential backoff (`scripts/resilience_helpers.js`). Timeouts are not retried.
+   exponential backoff (`withGatewayRetry` in `src/providers/gateway.js`). Timeouts are not retried.
 3. **Fall back.** Once retries are spent, or on a timeout, the next provider runs.
 4. **Fail closed.** 4xx, config errors, and `PROVIDER_EMPTY` (a blocked prompt, a
    safety/recitation/content filter stop, or an empty answer) never fall back.

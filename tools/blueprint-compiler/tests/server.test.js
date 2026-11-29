@@ -310,6 +310,17 @@ test("server: rejects a Host header it does not serve (DNS rebinding)", async ()
   }));
 });
 
+test("server: a Host header that is not a valid authority is a 421, not a 500", async () => {
+  await withEnv(clean, () => withStudio({}, async ({ base }) => {
+    const { port } = new URL(base);
+    const status = await new Promise((resolve, reject) => {
+      http.get({ host: "127.0.0.1", port, path: "/api/health", headers: { host: "[not-an-ip" } },
+        (res) => { res.resume(); resolve(res.statusCode); }).on("error", reject);
+    });
+    assert.equal(status, 421);
+  }));
+});
+
 test("server: CORS headers and preflight only for NOEMI_STUDIO_ORIGIN", async () => {
   await withEnv(clean, () => withStudio({}, async ({ base }) => {
     const res = await fetch(`${base}/api/health`, { headers: { origin: "http://localhost:5173" } });

@@ -13,7 +13,7 @@ export function Scoreboard({ rows, onRefresh }: Props) {
         Refresh
       </button>
       {rows.length === 0 ? (
-        <p>No Arena runs yet.</p>
+        <p className="empty">No Arena runs yet.</p>
       ) : (
         <div className="overflow-x-auto">
           <table className="table" aria-label="Scoreboard">

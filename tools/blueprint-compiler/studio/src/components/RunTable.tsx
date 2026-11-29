@@ -36,8 +36,9 @@ export function RunTable({ runs, blueprints, onRefresh }: Props) {
         Refresh
       </button>
       {runs.length === 0 ? (
-        <p>No runs yet.</p>
+        <p className="empty">No runs yet.</p>
       ) : (
+        <div className="overflow-x-auto">
         <table className="table">
           <thead>
             <tr>
@@ -72,6 +73,7 @@ export function RunTable({ runs, blueprints, onRefresh }: Props) {
             ))}
           </tbody>
         </table>
+        </div>
       )}
     </div>
   )

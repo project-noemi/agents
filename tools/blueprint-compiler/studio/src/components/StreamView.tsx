@@ -3,7 +3,7 @@ import { ErrorList } from './ErrorList'
 
 // Live output of a run, plus who answered and what it cost once it finishes.
 export function StreamView({ run }: { run: RunState }) {
-  if (run.status === 'idle') return <p>Run a blueprint to see its output here.</p>
+  if (run.status === 'idle') return <p className="empty">Run a blueprint to see its output here.</p>
 
   return (
     <div className="space-y-2">

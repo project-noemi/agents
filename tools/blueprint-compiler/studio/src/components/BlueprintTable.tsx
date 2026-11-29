@@ -14,7 +14,7 @@ export function BlueprintTable({ items, selectedId, onOpen, onRename, onDelete }
   // The row being renamed, with the text typed so far.
   const [editing, setEditing] = useState<{ id: string; name: string }>()
 
-  if (items.length === 0) return <p>No saved blueprints yet.</p>
+  if (items.length === 0) return <p className="empty">No saved blueprints yet.</p>
 
   const commit = () => {
     const name = editing?.name.trim()
@@ -23,7 +23,8 @@ export function BlueprintTable({ items, selectedId, onOpen, onRename, onDelete }
   }
 
   return (
-    <table className="table">
+    <div className="overflow-x-auto">
+      <table className="table">
       <thead>
         <tr>
           <th>Name</th>
@@ -39,7 +40,7 @@ export function BlueprintTable({ items, selectedId, onOpen, onRename, onDelete }
           const draft = editing?.id === b.id ? editing : undefined
           const renaming = draft !== undefined
           return (
-            <tr key={b.id} className={b.id === selectedId ? 'font-medium' : undefined}>
+            <tr key={b.id} className={b.id === selectedId ? 'row-selected font-medium' : undefined}>
               <td>
                 {draft ? (
                   <input
@@ -98,6 +99,7 @@ export function BlueprintTable({ items, selectedId, onOpen, onRename, onDelete }
           )
         })}
       </tbody>
-    </table>
+      </table>
+    </div>
   )
 }

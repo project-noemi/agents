@@ -26,8 +26,8 @@ function App({ api = defaultApi }: { api?: StudioApi }) {
   return (
     <>
       <header className="app-bar">
-        <div className="container-studio flex min-h-(--size-app-bar) flex-wrap items-center gap-x-4">
-          <p className="mr-auto">NoéMI Studio</p>
+        <div className="app-bar-inner container-studio flex min-h-(--size-app-bar) flex-wrap items-center gap-x-4">
+          <p className="app-brand mr-auto">NoéMI Studio</p>
           <nav aria-label="Pages" className="flex gap-1">
             {PAGES.map((p) => (
               <a key={p.id} href={p.hash} className="btn" aria-current={page === p.id ? 'page' : undefined}>
@@ -35,11 +35,11 @@ function App({ api = defaultApi }: { api?: StudioApi }) {
               </a>
             ))}
           </nav>
-          <p className="text-body-sm">Backend: {backend === 'mock' ? 'offline mock (no server)' : 'Studio server'}</p>
+          <p className="app-backend">Backend: {backend === 'mock' ? 'offline mock (no server)' : 'Studio server'}</p>
         </div>
       </header>
 
-      <main className="container-studio py-4">
+      <main className="container-studio py-6">
         {page === 'arena' ? <ArenaPage api={api} /> : <StudioPage api={api} />}
       </main>
     </>

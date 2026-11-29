@@ -66,6 +66,12 @@ op run --env-file=.env.template -- node src/cli.js compile fixtures/architect.co
 | `NOEMI_STUDIO_RATE_LIMIT` | Studio server requests allowed per minute | `120` |
 | `NOEMI_STUDIO_RUN_RATE_LIMIT` | Studio runs allowed per minute | `20` |
 | `NOEMI_STUDIO_TOKEN` | **Secret.** Shared bearer token for the Studio server: every route except `GET /api/health` needs `Authorization: Bearer <token>`, and anything else gets a 401. Required: the server refuses to start without one of at least 32 printable characters (e.g. `openssl rand -base64 32`, stored in Infisical / 1Password). The Studio dev proxy reads the same variable and adds the header, so the browser never holds it | none (required) |
+| `NOEMI_STUDIO_MAX_ARENA_RUNS` | Arena runs kept in `arena.jsonl`, oldest dropped first; the scoreboard totals these | `500` |
+| `NOEMI_PRICE_TABLE` | JSON price overrides, `{"<model id>":{"inputPerMTok":2,"outputPerMTok":6}}` (see [Cost](#cost-arena-history-spending-cap-and-throttle)) | the built-in table |
+| `NOEMI_DAILY_SPEND_CAP_USD` | Daily USD cap for `/api/run` and `/api/arena`. Unset means no cap | none |
+| `NOEMI_SPEND_TIMEZONE` | IANA time zone that decides when the spending day changes | `UTC` |
+| `NOEMI_THROTTLE_MAX_REQUESTS` | Runs and Arena runs allowed per window across the server; `0` turns it off | `30` |
+| `NOEMI_THROTTLE_WINDOW_MS` | Throttle window | `60000` |
 | `NOEMI_REPO_ROOT` | Root that `skills/` and `mcp-protocols/` resolve against. Use an absolute path; a relative one resolves against the current directory. Not a secret | this clone's root |
 
 A 401 from the gateway means the virtual key is missing or invalid; a 403 means
@@ -195,6 +201,9 @@ cd studio && VITE_STUDIO_BACKEND=http npm run dev
 | `PUT /api/blueprints/:id` | `{ name, markdown }` | The updated blueprint |
 | `PATCH /api/blueprints/:id` | `{ name }` | Rename; the Markdown is kept |
 | `DELETE /api/blueprints/:id` | | 204 |
+| `POST /api/arena` | `{ blueprintId, prompt }` | `text/event-stream`: one blueprint run on every provider (events in `studio/README.md`) |
+| `GET /api/arena/runs[?limit=N]` | | Arena history, newest first |
+| `GET /api/arena/scoreboard` | | One row per provider, totalled over the saved Arena runs |
 
 `input` is `{ kind: "text", markdown }`, `{ kind: "url", url }` or
 `{ kind: "registry", ref }`. There is no file kind. `blueprintId` is optional: a
@@ -259,8 +268,8 @@ Error messages never contain a filesystem path. `skills-dist/` is not consulted 
 ## Fallback behaviour
 
 Moves to the next provider on: HTTP 429, HTTP 5xx, network failure, timeout.
-Fails immediately on: a missing key, any other 4xx, an unknown preferred
-provider. Misconfiguration should be loud, not hidden by another provider.
+Fails immediately on: a missing key, any other 4xx, an unknown provider
+anywhere in the chain (checked before the first one runs). Misconfiguration should be loud, not hidden by another provider.
 `run.provider` names the provider that actually answered, and the stderr audit
 record's `risks` lists what failed first.
 
@@ -302,7 +311,7 @@ this clone's real `skills/`. The CLI tests clear the variable and cover the defa
 
 **Cost.** Every answer's `usage.costUsd` is worked out from a price table: USD per million tokens, keyed by model id (a `vendor/` prefix is ignored). The table is `DEFAULT_PRICES` in `src/config.js`, and `NOEMI_PRICE_TABLE` (JSON, `{"<model id>":{"inputPerMTok":0.3,"outputPerMTok":2.5}}`) replaces entries without a code change. It ships with the mock (free) and the two default live models, `gemini-3.8-flash` ($0.75 in / $3.75 out) and `grok-4.6` ($2 in / $6 out); if you set `GEMINI_MODEL` or `XAI_MODEL` to something else, add that model. Rates are one flat figure per model (no cached-input discount, no higher xAI rate above 200K-token prompts), and Gemini 3.8 Flash's introductory price doubles on 2027-01-01. A live model with no entry costs 0 on the scoreboard, and is refused while a spending cap is set.
 
-**Arena history and scoreboard.** Each finished Arena run adds one line to `arena.jsonl` in the data folder (provider, model, latency, tokens, cost, error codes; never the prompt or any text). `GET /api/arena/runs[?limit=N]` lists them, newest first, and `GET /api/arena/scoreboard` returns one row per provider totalled over the saved runs. The newest `NOEMI_STUDIO_MAX_ARENA_RUNS` (default 500) are kept, so totals cover those. `/api/runs` rows now carry `costUsd` too.
+**Arena history and scoreboard.** Each finished Arena run adds one line to `arena.jsonl` in the data folder (provider, model, latency, tokens, cost, error codes; never the prompt or any text). `GET /api/arena/runs[?limit=N]` lists them, newest first, and `GET /api/arena/scoreboard` returns one row per provider totalled over the saved runs. The newest `NOEMI_STUDIO_MAX_ARENA_RUNS` (default 500) are kept, so totals cover those. `/api/runs` rows carry `costUsd` too.
 
 **Daily spending cap.** `NOEMI_DAILY_SPEND_CAP_USD` (unset = no cap). Cost from `/api/run` and `/api/arena` is added to `spend.json` in the data folder; once today's total reaches the cap, both routes answer 429 until the day changes. The day is a calendar day in `NOEMI_SPEND_TIMEZONE` (an IANA name such as `America/Denver`; default `UTC`). The cap is checked before a run starts and the cost added after it ends, so a run, or several at once, can end slightly over it. A damaged `spend.json` makes these routes fail (500) rather than count as zero.
 

@@ -62,83 +62,67 @@ successful answers and is `null` when there are none. The page ranks rows by suc
 The offline mock answers only for the `mock` provider, as it does on the Studio page. It records Gemini and xAI
 as failed, because they need the server.
 
-## Plugging in the backend
+## Running against the Studio server
 
-1. Implement the `StudioApi` operations on the server (validate, run as a stream,
-   list / get / save / delete blueprints, Arena stream, scoreboard), or change
-   `http.ts` to match the server's routes.
-2. Start the server, then run the UI against it:
+`npm run dev` uses the offline mock backend: no server is needed, everything is kept in memory, and a page
+refresh resets it. The header says "Backend: offline mock (no server)". The mock answers only for the `mock`
+provider.
 
-   ```bash
-   VITE_STUDIO_BACKEND=http npm run dev
-   ```
+To save blueprints to disk and run live providers, start the Studio server (`../src/server.js`) and point the
+UI at it. Use two terminals.
 
-   In dev, Vite forwards `/api` to `STUDIO_API_URL` (default `http://127.0.0.1:8787`).
+**Terminal 1, the server**, from `tools/blueprint-compiler/`:
 
-   Set `NOEMI_STUDIO_TOKEN` to the same value for the server and for Vite. The Vite
-   proxy adds it to each request on the server side, so the browser never holds it.
-   Never give it a `VITE_` prefix: those variables are built into the browser code.
+```bash
+NOEMI_HTTP_ALLOWED_HOSTS=raw.githubusercontent.com npm run studio
+```
 
-`VITE_STUDIO_BACKEND` and `STUDIO_API_URL` are configuration, not secrets. API keys
-stay on the server, which runs under `infisical run` / `op run`; nothing in the
-browser needs or receives them. If the server loads URLs, it must set
-`NOEMI_HTTP_ALLOWED_HOSTS` first.
+It prints `Studio server listening on http://127.0.0.1:8787`. It refuses to start without
+`NOEMI_HTTP_ALLOWED_HOSTS` or `NOEMI_STUDIO_TOKEN`, which is deliberate.
 
-The server requires a bearer token, `NOEMI_STUDIO_TOKEN` (a secret). Run **both**
-the server and `npm run dev` under `infisical run` / `op run` so both see it: the
-Vite proxy adds `Authorization: Bearer …` to every `/api` request on the Node side,
-so the token is never in the bundle or page JS. Never expose it as a `VITE_*`
-variable, which Vite would ship to the browser. Without it, every call except
+**Terminal 2, the UI**, from `tools/blueprint-compiler/studio/`:
+
+```bash
+VITE_STUDIO_BACKEND=http npm run dev
+```
+
+Open the address Vite prints (usually `http://localhost:5173`). The header should say "Backend: Studio server".
+In dev, Vite forwards `/api` to `STUDIO_API_URL` (default `http://127.0.0.1:8787`).
+
+### The token
+
+Both processes need the same `NOEMI_STUDIO_TOKEN` (a secret, at least 32 characters). The Vite proxy adds
+`Authorization: Bearer …` to every `/api` request on the Node side, so the token is never in the bundle or the
+page. Never give it a `VITE_` prefix: Vite ships those variables to the browser. Without it, every call except
 `/api/health` returns 401 "Missing or invalid bearer token."
 
+- **Shared or live use:** start both commands under the vault, for example
+  `infisical run --env=dev -- npm run studio` and `infisical run --env=dev -- npm run dev`.
+- **Offline, on your own machine:** a throwaway token is fine. Set it in each terminal and do not put it in a file.
 
+  ```bash
+  export NOEMI_STUDIO_TOKEN=<throwaway value, e.g. from openssl rand -hex 32>
+  ```
 
+  ```powershell
+  $env:NOEMI_STUDIO_TOKEN = "<throwaway value>"
+  $env:NOEMI_HTTP_ALLOWED_HOSTS = "raw.githubusercontent.com"   # Terminal 1
+  $env:VITE_STUDIO_BACKEND = "http"                             # Terminal 2
+  ```
 
+  ```bat
+  set NOEMI_STUDIO_TOKEN=<throwaway value>
+  set NOEMI_HTTP_ALLOWED_HOSTS=raw.githubusercontent.com
+  set VITE_STUDIO_BACKEND=http
+  ```
 
-## MORE INDEPTH STUDIO RUN
+`VITE_STUDIO_BACKEND` and `STUDIO_API_URL` are configuration, not secrets. Gateway keys stay on the server;
+nothing in the browser needs or receives them.
 
-From tools/blueprint-compiler/studio/:
+### Quick check that saving works
 
-bash
-npm run dev
-
-Vite prints a local address, usually http://localhost:5173. Open it in your browser.
-
-By default this uses the offline mock backend, so no server is needed. You can save, open, rename and delete blueprints, run with the mock provider, and watch the run history table fill up. The mock keeps everything in memory, so a page refresh resets it. The header shows “Backend: offline mock (no server)”.
-
-To use the real server, where blueprints are saved to disk: you need two terminals. Both need the same `NOEMI_STUDIO_TOKEN`. Pick a throwaway value of at least 32 characters for local use, and set it in each terminal. Do not put it in a file.
-
-Terminal 1, the server, from tools/blueprint-compiler/:
-
-powershell
-# PowerShell
-$env:NOEMI_HTTP_ALLOWED_HOSTS = "raw.githubusercontent.com"
-$env:NOEMI_STUDIO_TOKEN = "<your throwaway token>"
-npm run studio
-cmd
-:: Command Prompt
-set NOEMI_HTTP_ALLOWED_HOSTS=raw.githubusercontent.com
-set NOEMI_STUDIO_TOKEN=<your throwaway token>
-npm run studio
-
-It prints Studio server listening on http://127.0.0.1:8787. It refuses to start without NOEMI_HTTP_ALLOWED_HOSTS or NOEMI_STUDIO_TOKEN, which is deliberate. NOEMI_STUDIO_TOKEN is a secret: do not set it by hand in the shell; start each terminal's command under the vault, e.g. `infisical run --env=dev -- npm run studio` and `infisical run --env=dev -- npm run dev`.
-
-Terminal 2, the website, from tools/blueprint-compiler/studio/:
-
-powershell
-$env:VITE_STUDIO_BACKEND = "http"
-$env:NOEMI_STUDIO_TOKEN = "<the same token>"
-npm run dev
-cmd
-set VITE_STUDIO_BACKEND=http
-set NOEMI_STUDIO_TOKEN=<the same token>
-npm run dev
-
-Open http://localhost:5173 again. The header should now say “Backend: Studio server”.
-
-Quick check that saving works:
-
-Paste a persona into the editor, for example fixtures/architect.core.md.
-Enter a name and click Save as new.
-Refresh the page. The blueprint should still be in the table, and a data/ folder with a <id>.json file should appear in tools/blueprint-compiler/.
-Click Run with provider mock. A row should appear under Run history.
+1. Paste a persona into the editor, for example `../fixtures/architect.core.md`.
+2. Enter a name and click **Save as new**.
+3. Refresh the page. The blueprint is still in the table, and `tools/blueprint-compiler/data/` holds an
+   `<id>.json` file.
+4. Run it with provider `mock`. A row appears under **Run history**.

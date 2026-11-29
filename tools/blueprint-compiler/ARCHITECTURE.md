@@ -81,7 +81,7 @@ Without that translation a 503 would never fall back and a blocked answer would 
 
 **Silence.** Mastra's default logger prints raw error objects to stderr, which would break the CLI's one-JSON-line audit record. The runtime installs Mastra's `noopLogger`; a test fails if anything reaches stderr.
 
-**Not yet.** Skill and MCP *content* are not loaded into the agent. `resolved` proves the files exist and the prompt names the skills. Loading them (Sprint 4+) must re-check containment at read time. The `mastra` provider has no tools and no streaming yet; Studio's stream view is the first consumer that needs streaming.
+**Not yet.** Skill and MCP *content* are not loaded into the agent. `resolved` proves the files exist and the prompt names the skills. Loading them (Sprint 4+) must re-check containment at read time. The Mastra runtime has no tools yet. It does stream: with an `onToken` callback it uses `agent.stream()`, under the same no-retry-after-the-first-token rule as the direct providers (see Streaming, below).
 
 Known dependency note: `npm audit` reports a moderate, transitive finding (`sprintf-js` via `gray-matter`, which Mastra uses for front matter). Nothing here passes untrusted strings to it. Re-check when bumping Mastra.
 

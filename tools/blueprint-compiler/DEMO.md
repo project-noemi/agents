@@ -119,7 +119,7 @@ written to disk. Only do this if the earlier steps went smoothly.
 
 ## 7. Studio: author, save, run, stream (3 min)
 
-Offline, with the mock provider. Terminal D, from this directory. One shell runs both processes so they share the throwaway token:
+Offline, with the mock provider. **Stop Terminal B first**: the fake gateway and the Studio server both use port 8787. Terminal D, from this directory. One shell runs both processes so they share the throwaway token:
 
 ```bash
 openssl rand -hex 32
@@ -135,11 +135,12 @@ Say: the browser never holds a key. Terminal D shows one audit line per request,
 
 ## What to say about what is next
 
-- **Studio (Sprint 4)** sits on `compileSource` / `compileUrl` / `compileRegistry`
-  and the provider registry; it needs the host allowlist set before it accepts a
-  user-typed URL (ARCHITECTURE.md, Loaders).
-- **Arena (Sprint 5)** fans one blueprint and prompt across providers; `usage`
-  already returns tokens and latency, and cost is stubbed at 0 until pricing lands.
+- **Studio (Sprint 4) and Arena (Sprint 5) are built.** Arena runs one saved
+  blueprint and prompt on every provider side by side, with tokens, latency and
+  cost from the price table, and a scoreboard. A daily spending cap and a
+  throttle guard the gateway budget (README, Cost).
+- **Still open:** skill and MCP *content* is not yet loaded into the agent, and the
+  shared Studio token is an interim control until Casdoor (ARCHITECTURE.md).
 - **Open question for the client:** the registry layout (git tag on the public repo)
   is our assumption. Confirm it, or tell us what the real registry looks like.
 
@@ -151,6 +152,7 @@ Say: the browser never holds a key. Terminal D shows one audit line per request,
 | `UNRESOLVED_SKILL` in step 2 | `NOEMI_REPO_ROOT` not set to `fixtures/` | `export NOEMI_REPO_ROOT="$PWD/fixtures"` |
 | `PROVIDER_CONFIG` in step 4 | `AI_GW_API_KEY` or `AI_GW_BASE_URL` not exported in this shell | Re-export both |
 | `@mastra/core could not be loaded` | `npm install` not run | `npm install` in this directory |
+| `EADDRINUSE` in step 7 | Terminal B's fake gateway still holds port 8787 | Stop it, or start the server with `NOEMI_STUDIO_PORT=8788` and Vite with `STUDIO_API_URL=http://127.0.0.1:8788` |
 | `Studio server not started` in step 7 | `NOEMI_HTTP_ALLOWED_HOSTS` or `NOEMI_STUDIO_TOKEN` not set | Set both as shown in step 7 |
-| `Missing or invalid Studio token` in the browser | Vite and the server were started with different tokens | Start both from the same shell |
+| `Missing or invalid bearer token.` in the browser | Vite and the server were started with different tokens | Start both from the same shell |
 | Step 5 hits the real internet | `NOEMI_REGISTRY_URL` not exported | Export it, or use the full `http://127.0.0.1:8790/...` URL |

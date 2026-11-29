@@ -228,6 +228,89 @@ test("run: a missing key fails before Mastra is touched", async () => {
     assert.rejects(() => runMastra(ir, "hi", xai, deps), (e) => e.code === "PROVIDER_CONFIG"));
 });
 
+// ------------------------------------- streaming (target.onToken, fake Agent)
+
+// Scripted streams: each call to stream() takes the next entry. An entry is an
+// Error (thrown by stream()) or { chunks, text, usage, finishReason, error, failAfter }.
+class StreamAgent {
+  constructor(opts) { this.opts = opts; }
+  __setLogger() {}
+  async generate() { throw new Error("generate() must not be called when streaming"); }
+  async stream(prompt, options) {
+    StreamAgent.calls.push({ prompt, options });
+    const next = StreamAgent.plan.shift();
+    if (next instanceof Error) throw next;
+    const { chunks = [], text, usage = { inputTokens: 5, outputTokens: 2 }, finishReason = "stop", error, failAfter } = next;
+    return {
+      textStream: (async function* () {
+        for (const c of chunks) yield c;
+        if (failAfter) throw failAfter;
+      })(),
+      text: Promise.resolve(text),
+      usage: Promise.resolve(usage),
+      finishReason: Promise.resolve(finishReason),
+      error,
+    };
+  }
+}
+const streamDeps = { Agent: StreamAgent, noopLogger };
+const streamRun = (plan, vars = {}) => {
+  StreamAgent.plan = [...plan];
+  StreamAgent.calls = [];
+  const tokens = [];
+  const done = withEnv({ ...clean, ...key, ...vars }, () =>
+    runMastra(ir, "hi", { ...xai, onToken: (t) => tokens.push(t) }, streamDeps));
+  return { done, tokens };
+};
+
+test("stream: chunks reach onToken in order, and the final text and usage are returned", async () => {
+  const { done, tokens } = streamRun([{ chunks: ["hel", "", "lo"], text: "hello" }]);
+  const r = await done;
+  assert.deepEqual(tokens, ["hel", "lo"], "empty chunks are skipped");
+  assert.deepEqual([r.provider, r.runtime, r.output], ["xai", "mastra", "hello"]);
+  assert.deepEqual([r.usage.inputTokens, r.usage.outputTokens], [5, 2]);
+  assert.equal(StreamAgent.calls[0].options.maxRetries, 0, "Mastra must not run a second retry policy");
+});
+
+test("stream: when Mastra reports no final text, the streamed chunks are the output", async () => {
+  const { done } = streamRun([{ chunks: ["par", "tial"], text: "" }]);
+  assert.equal((await done).output, "partial");
+});
+
+test("stream: a 503 before any token is retried, and only the second attempt's tokens are sent", async () => {
+  const { done, tokens } = streamRun([apiError(503), { chunks: ["ok"], text: "ok" }]);
+  assert.equal((await done).output, "ok");
+  assert.equal(StreamAgent.calls.length, 2);
+  assert.deepEqual(tokens, ["ok"]);
+});
+
+test("stream: a failure after a token is never retried and never falls back", async () => {
+  const { done, tokens } = streamRun([{ chunks: ["half"], failAfter: apiError(503) }, { chunks: ["dup"], text: "dup" }]);
+  await assert.rejects(done, (e) => e.status === 503 && e.noFallback === true);
+  assert.equal(StreamAgent.calls.length, 1, "a retry would append to the partial answer");
+  assert.deepEqual(tokens, ["half"]);
+});
+
+test("stream: stream.error after tokens is thrown, wrapped when it is not an Error, and marked noFallback", async () => {
+  for (const [error, message] of [["gateway hiccup", "gateway hiccup"], [{ message: "as object" }, "as object"], [{}, "Mastra stream failed."]]) {
+    const { done } = streamRun([{ chunks: ["x"], text: "x", error }]);
+    await assert.rejects(done, (e) => e instanceof Error && e.message === message && e.noFallback === true, message);
+  }
+});
+
+test("stream: a tripwire or bad finish after tokens is PROVIDER_EMPTY and marked noFallback", async () => {
+  for (const finishReason of ["content-filter", "error"]) {
+    const { done } = streamRun([{ chunks: ["x"], text: "x", finishReason }]);
+    await assert.rejects(done, (e) => e.code === "PROVIDER_EMPTY" && e.noFallback === true, finishReason);
+  }
+});
+
+test("stream: an answer that streams nothing is PROVIDER_EMPTY and fails closed", async () => {
+  const { done, tokens } = streamRun([{ chunks: [], text: "" }]);
+  await assert.rejects(done, (e) => e.code === "PROVIDER_EMPTY" && !e.noFallback && !isFallbackError(e));
+  assert.deepEqual(tokens, []);
+});
+
 // ------------------------------------------- REAL Mastra Agent, loopback gateway
 
 const realRun = (gateway, vars = {}, target = xai) =>

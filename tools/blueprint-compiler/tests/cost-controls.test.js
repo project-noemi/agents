@@ -312,3 +312,27 @@ test("config: cap, timezone, throttle and price settings are validated at startu
     assert.throws(() => loadServerConfig({ ...ok, ...bad }), (e) => e.code === "SERVER_CONFIG", JSON.stringify(bad));
   }
 });
+
+// ---- damaged ledger --------------------------------------------------------
+
+test("spend ledger: valid JSON in the wrong shape is refused, not read as zero", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "noemi-spend-"));
+  try {
+    const ledger = createSpendLedger({ dir });
+    for (const rec of [{ usd: 1 }, { day: "2026-01-01" }, { day: "2026-01-01", usd: -1 }, { day: 5, usd: 1 }, null, []]) {
+      await writeFile(join(dir, "spend.json"), JSON.stringify(rec));
+      await assert.rejects(() => ledger.spentToday(), /damaged/, JSON.stringify(rec));
+      await assert.rejects(() => ledger.add(1), /damaged/, "add() never overwrites a damaged ledger");
+    }
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("server: with a cap set, a damaged ledger refuses runs instead of letting them through", () =>
+  withStudio({ NOEMI_DAILY_SPEND_CAP_USD: "1" }, async ({ base, dataDir }) => {
+    await writeFile(join(dataDir, "spend.json"), JSON.stringify({ day: "x", usd: -5 }));
+    const res = await post(base, "/api/run", { input: { kind: "text", markdown: architect }, provider: "mock" });
+    assert.equal(res.status, 500);
+    assert.doesNotMatch(await res.text(), /"type":"token"/, "nothing ran");
+  }));

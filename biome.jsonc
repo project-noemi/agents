@@ -14,7 +14,11 @@
       "!**/node_modules",
       "!**/dist",
       "!**/build",
-      "!**/coverage"
+      "!**/coverage",
+      // The AI reviewer's own controls are a governance carve-out: changes to
+      // them halt AI review and need a human. Lint fixes there are left to a
+      // deliberate, human-reviewed PR rather than swept in by tooling.
+      "!scripts/review-pr.js"
     ]
   },
   // Formatter settings match the existing style (2 spaces, single quotes,

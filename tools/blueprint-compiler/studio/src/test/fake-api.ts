@@ -18,6 +18,7 @@ export function fakeApi(overrides: Partial<StudioApi> = {}): StudioApi {
     listRuns: vi.fn(async () => []),
     arena: vi.fn(() => streamOf([])),
     scoreboard: vi.fn(async (): Promise<ScoreboardRow[]> => []),
+    arenaRuns: vi.fn(async () => []),
     ...overrides,
   }
 }

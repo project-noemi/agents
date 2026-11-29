@@ -156,6 +156,29 @@ export type ScoreboardRow = {
   costUsd: number
 }
 
+// One saved Arena run: what each provider did. Like RunRecord, the server stores
+// no prompt, persona text or output; only codes, timing, tokens and cost.
+export type ArenaProviderResult = {
+  provider: string
+  ok: boolean
+  model?: string
+  latencyMs: number
+  inputTokens: number
+  outputTokens: number
+  costUsd: number
+  stage?: string
+  errorCodes?: string[]
+}
+
+export type ArenaRunRecord = {
+  id: string
+  at: string
+  durationMs: number
+  blueprintId?: string
+  blueprint: string
+  results: ArenaProviderResult[]
+}
+
 export interface StudioApi {
   validate(input: BlueprintInput): Promise<ValidateResult>
   run(request: RunRequest, signal?: AbortSignal): AsyncIterable<StreamEvent>
@@ -169,4 +192,6 @@ export interface StudioApi {
   listRuns(): Promise<RunRecord[]>
   arena(request: ArenaRequest, signal?: AbortSignal): AsyncIterable<ArenaEvent>
   scoreboard(): Promise<ScoreboardRow[]>
+  // Newest first.
+  arenaRuns(): Promise<ArenaRunRecord[]>
 }

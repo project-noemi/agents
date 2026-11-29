@@ -1,5 +1,6 @@
 import type {
   ArenaEvent,
+  ArenaRunRecord,
   ArenaRequest,
   BlueprintInput,
   RunRecord,
@@ -110,4 +111,6 @@ export const httpApi: StudioApi = {
   },
 
   scoreboard: () => request<ScoreboardRow[]>('/arena/scoreboard'),
+
+  arenaRuns: () => request<ArenaRunRecord[]>('/arena/runs'),
 }

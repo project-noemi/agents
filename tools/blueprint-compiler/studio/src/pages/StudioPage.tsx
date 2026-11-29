@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { RunRecord, SavedBlueprintSummary, StudioApi, ValidateResult } from '../api'
 import { BlueprintForm } from '../components/BlueprintForm'
-import { BlueprintTable } from '../components/BlueprintTable'
-import { RunTable } from '../components/RunTable'
-import { StreamView } from '../components/StreamView'
-import { ValidationPanel } from '../components/ValidationPanel'
+import { BlueprintList } from '../components/BlueprintList'
+import { RunPanel } from '../components/RunPanel'
+import type { RunTab } from '../components/RunPanel'
 import { EMPTY_FORM, IDLE_RUN, toInput } from '../state'
 import type { FormState, RunState } from '../state'
 
@@ -19,6 +18,7 @@ export function StudioPage({ api }: { api: StudioApi }) {
   const [run, setRun] = useState<RunState>(IDLE_RUN)
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState<string>()
+  const [tab, setTab] = useState<RunTab>('output')
   const abortRef = useRef<AbortController | null>(null)
 
   const refreshSaved = useCallback(async () => {
@@ -75,6 +75,7 @@ export function StudioPage({ api }: { api: StudioApi }) {
   const onValidate = () =>
     withBusy(async () => {
       setValidation(await api.validate(toInput(form)))
+      setTab('validation')
     })
 
   const onSave = () =>
@@ -118,6 +119,7 @@ export function StudioPage({ api }: { api: StudioApi }) {
     abortRef.current = controller
     setNotice(undefined)
     setRun({ status: 'running', text: '' })
+    setTab('output')
     try {
       const events = api.run(
         {
@@ -149,9 +151,17 @@ export function StudioPage({ api }: { api: StudioApi }) {
 
   const onStop = () => abortRef.current?.abort()
 
+  const hasSource =
+    form.sourceKind === 'text' ? form.markdown.trim() !== ''
+    : form.sourceKind === 'url' ? form.url.trim() !== ''
+    : form.registryRef.trim() !== ''
+
   return (
     <div className="space-y-6">
-      <h1 className="text-page-title">Studio</h1>
+      <div className="page-head">
+        <h1 className="text-page-title">Studio</h1>
+        <p className="text-body-sm text-medium-emphasis">Write a blueprint, validate it, and watch it run.</p>
+      </div>
 
       {notice ? (
         <p role="status" className="alert">
@@ -159,36 +169,49 @@ export function StudioPage({ api }: { api: StudioApi }) {
         </p>
       ) : null}
 
-      <section className="card space-y-2">
-        <h2 className="text-section">Saved blueprints</h2>
-        <BlueprintTable items={saved} selectedId={form.id} onOpen={onOpen} onRename={onRename} onDelete={onDelete} />
-      </section>
+      <div className="workspace">
+        <aside className="card" aria-label="Saved blueprints">
+          <BlueprintList
+            items={saved}
+            selectedId={form.id}
+            disabled={busy || run.status === 'running'}
+            onOpen={onOpen}
+            onRename={onRename}
+            onDelete={onDelete}
+            onNew={onNew}
+          />
+        </aside>
 
-      <section className="card space-y-2">
-        <h2 className="text-section">Blueprint</h2>
-        <BlueprintForm
-          form={form}
-          onChange={onChange}
-          running={run.status === 'running'}
-          busy={busy}
-          onValidate={onValidate}
-          onRun={onRun}
-          onStop={onStop}
-          onSave={onSave}
-          onNew={onNew}
-        />
-        {validation ? <ValidationPanel result={validation} /> : null}
-      </section>
+        <section className="card" aria-label="Blueprint editor">
+          <BlueprintForm
+            form={form}
+            onChange={onChange}
+            running={run.status === 'running'}
+            busy={busy}
+            onValidate={onValidate}
+            onSave={onSave}
+          />
+        </section>
 
-      <section className="card space-y-2">
-        <h2 className="text-section">Output</h2>
-        <StreamView run={run} />
-      </section>
-
-      <section className="card space-y-2">
-        <h2 className="text-section">Run history</h2>
-        <RunTable runs={runs} blueprints={saved} onRefresh={refreshRuns} />
-      </section>
+        <section className="card" aria-label="Run and results">
+          <RunPanel
+            form={form}
+            onChange={onChange}
+            run={run}
+            running={run.status === 'running'}
+            busy={busy}
+            canRun={hasSource}
+            onRun={onRun}
+            onStop={onStop}
+            validation={validation}
+            runs={runs}
+            blueprints={saved}
+            onRefreshRuns={refreshRuns}
+            tab={tab}
+            onTab={setTab}
+          />
+        </section>
+      </div>
     </div>
   )
 }

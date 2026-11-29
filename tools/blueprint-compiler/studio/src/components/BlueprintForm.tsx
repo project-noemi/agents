@@ -1,6 +1,5 @@
-import type { Provider, Runtime } from '../api'
-import { PROVIDERS, RUNTIMES } from '../api'
 import type { FormState, SourceKind } from '../state'
+import { Icon } from './Icon'
 
 type Props = {
   form: FormState
@@ -8,10 +7,7 @@ type Props = {
   running: boolean
   busy: boolean
   onValidate: () => void
-  onRun: () => void
-  onStop: () => void
   onSave: () => void
-  onNew: () => void
 }
 
 const SOURCE_LABELS: Record<SourceKind, string> = {
@@ -20,7 +16,9 @@ const SOURCE_LABELS: Record<SourceKind, string> = {
   registry: 'Load from registry',
 }
 
-export function BlueprintForm({ form, onChange, running, busy, onValidate, onRun, onStop, onSave, onNew }: Props) {
+// The editor: where the blueprint comes from, its name and Markdown, and the
+// actions that act on the blueprint itself (validate, save).
+export function BlueprintForm({ form, onChange, running, busy, onValidate, onSave }: Props) {
   const set = <K extends keyof FormState>(key: K, value: FormState[K]) => onChange({ ...form, [key]: value })
   const hasSource =
     form.sourceKind === 'text' ? form.markdown.trim() !== ''
@@ -28,27 +26,25 @@ export function BlueprintForm({ form, onChange, running, busy, onValidate, onRun
     : form.registryRef.trim() !== ''
 
   return (
-    <form
-      onSubmit={(e) => {
-        e.preventDefault()
-        onRun()
-      }}
-    >
-      <fieldset className="mb-2 flex flex-wrap gap-4">
-        <legend className="font-medium">Blueprint source</legend>
-        {(Object.keys(SOURCE_LABELS) as SourceKind[]).map((kind) => (
-          <label key={kind} className="flex items-center gap-1">
-            <input
-              type="radio"
-              name="sourceKind"
-              value={kind}
-              checked={form.sourceKind === kind}
-              onChange={() => set('sourceKind', kind)}
-            />
-            {SOURCE_LABELS[kind]}
-          </label>
-        ))}
-      </fieldset>
+    <div className="pane">
+      <div className="pane-head">
+        <h2 className="text-section">Blueprint</h2>
+        <fieldset className="segmented">
+          <legend className="sr-only">Blueprint source</legend>
+          {(Object.keys(SOURCE_LABELS) as SourceKind[]).map((kind) => (
+            <label key={kind} className="seg">
+              <input
+                type="radio"
+                name="sourceKind"
+                value={kind}
+                checked={form.sourceKind === kind}
+                onChange={() => set('sourceKind', kind)}
+              />
+              {SOURCE_LABELS[kind]}
+            </label>
+          ))}
+        </fieldset>
+      </div>
 
       {form.sourceKind === 'text' ? (
         <>
@@ -56,13 +52,14 @@ export function BlueprintForm({ form, onChange, running, busy, onValidate, onRun
             Name
             <input className="field" value={form.name} onChange={(e) => set('name', e.target.value)} />
           </label>
-          <label className="block">
+          <label className="grow-label">
             Blueprint (Markdown persona)
             <textarea
-              className="field h-72 font-mono text-body-sm"
+              className="field grow font-mono text-body-sm"
               value={form.markdown}
               onChange={(e) => set('markdown', e.target.value)}
               spellCheck={false}
+              placeholder="# Persona name&#10;&#10;### Refusal Criteria&#10;..."
             />
           </label>
         </>
@@ -89,55 +86,21 @@ export function BlueprintForm({ form, onChange, running, busy, onValidate, onRun
         </label>
       )}
 
-      <div className="flex flex-wrap gap-4">
-        <label>
-          Provider
-          <select className="field" value={form.provider} onChange={(e) => set('provider', e.target.value as Provider)}>
-            {PROVIDERS.map((p) => (
-              <option key={p}>{p}</option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Runtime
-          <select className="field" value={form.runtime} onChange={(e) => set('runtime', e.target.value as Runtime)}>
-            {RUNTIMES.map((r) => (
-              <option key={r}>{r}</option>
-            ))}
-          </select>
-        </label>
-      </div>
-
-      <label className="block">
-        Prompt
-        <textarea className="field h-20" value={form.prompt} onChange={(e) => set('prompt', e.target.value)} />
-      </label>
-
-      <div className="flex flex-wrap gap-2">
+      <div className="pane-actions">
         <button type="button" className="btn btn-outlined" disabled={busy || running || !hasSource} onClick={onValidate}>
+          <Icon name="check" />
           Validate
         </button>
-        {running ? (
-          <button type="button" className="btn btn-primary" onClick={onStop}>
-            Stop
-          </button>
-        ) : (
-          <button type="submit" className="btn btn-primary" disabled={busy || !hasSource}>
-            Run
-          </button>
-        )}
         <button
           type="button"
           className="btn btn-outlined"
           disabled={busy || form.sourceKind !== 'text' || !hasSource || form.name.trim() === ''}
           onClick={onSave}
         >
+          <Icon name="save" />
           {form.id ? 'Save' : 'Save as new'}
         </button>
-        <button type="button" className="btn btn-outlined" disabled={busy || running} onClick={onNew}>
-          New
-        </button>
       </div>
-    </form>
+    </div>
   )
 }

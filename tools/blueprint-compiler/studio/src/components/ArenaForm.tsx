@@ -1,4 +1,5 @@
 import type { SavedBlueprintSummary } from '../api'
+import { Icon } from './Icon'
 
 export type ArenaFormState = {
   blueprintId: string
@@ -20,12 +21,13 @@ export function ArenaForm({ form, onChange, blueprints, running, onRun }: Props)
   return (
     <form
       aria-label="Arena run"
+      className="composer"
       onSubmit={(e) => {
         e.preventDefault()
         if (ready && !running) onRun()
       }}
     >
-      <label className="block">
+      <label className="composer-blueprint">
         Blueprint
         <select
           className="field"
@@ -41,16 +43,19 @@ export function ArenaForm({ form, onChange, blueprints, running, onRun }: Props)
         </select>
       </label>
 
-      <label className="block">
+      <label className="composer-prompt">
         Prompt
         <textarea
-          className="field h-20"
+          className="field"
+          rows={2}
+          placeholder="What should every provider answer?"
           value={form.prompt}
           onChange={(e) => onChange({ ...form, prompt: e.target.value })}
         />
       </label>
 
-      <button type="submit" className="btn btn-primary" disabled={!ready || running}>
+      <button type="submit" className="btn btn-primary composer-run" disabled={!ready || running}>
+        <Icon name="play" />
         Run
       </button>
     </form>

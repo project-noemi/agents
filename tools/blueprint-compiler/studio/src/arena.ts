@@ -1,5 +1,5 @@
 // Arena page state: one column per provider, filled from the Arena stream.
-import type { ArenaEvent, CompileError, ScoreboardRow, Stage, Usage } from './api'
+import type { ArenaEvent, ArenaProviderResult, ArenaRunRecord, CompileError, ScoreboardRow, Stage, Usage } from './api'
 
 export type ColumnStatus = 'waiting' | 'streaming' | 'done' | 'failed' | 'stopped'
 
@@ -90,4 +90,64 @@ export function rankRows(rows: ScoreboardRow[]): ScoreboardRow[] {
       (a.avgLatencyMs ?? Infinity) - (b.avgLatencyMs ?? Infinity) ||
       a.provider.localeCompare(b.provider),
   )
+}
+
+// ---- Dashboard helpers -------------------------------------------------------
+
+export type SortKey = 'success' | 'speed' | 'cost' | 'tokens'
+
+export const SORTS: { key: SortKey; label: string }[] = [
+  { key: 'success', label: 'Success rate' },
+  { key: 'speed', label: 'Speed' },
+  { key: 'cost', label: 'Cost' },
+  { key: 'tokens', label: 'Tokens' },
+]
+
+export const successRate = (r: ScoreboardRow) => (r.runs ? r.ok / r.runs : 0)
+export const costPerRun = (r: ScoreboardRow) => (r.runs ? r.costUsd / r.runs : 0)
+export const totalTokens = (r: ScoreboardRow) => r.inputTokens + r.outputTokens
+
+export const formatPercent = (fraction: number) => `${Math.round(fraction * 100)}%`
+export const formatTokens = (n: number) => (n >= 10_000 ? `${(n / 1000).toFixed(1)}k` : String(n))
+
+// Order the leaderboard by the chosen measure, best first. Ties fall back to the
+// default ranking so the order is stable.
+export function sortRows(rows: ScoreboardRow[], key: SortKey): ScoreboardRow[] {
+  const base = rankRows(rows)
+  const by: Record<SortKey, (a: ScoreboardRow, b: ScoreboardRow) => number> = {
+    success: () => 0,
+    speed: (a, b) => (a.avgLatencyMs ?? Infinity) - (b.avgLatencyMs ?? Infinity),
+    cost: (a, b) => costPerRun(a) - costPerRun(b),
+    tokens: (a, b) => totalTokens(b) - totalTokens(a),
+  }
+  return base.sort(by[key])
+}
+
+export type Kpis = {
+  runs: number
+  successRate: number | null
+  fastest?: { provider: string; ms: number }
+  costUsd: number
+}
+
+// Headline numbers over every saved Arena run.
+export function kpis(rows: ScoreboardRow[], runs: ArenaRunRecord[]): Kpis {
+  const attempts = rows.reduce((n, r) => n + r.runs, 0)
+  const ok = rows.reduce((n, r) => n + r.ok, 0)
+  const timed = rows.filter((r) => r.avgLatencyMs !== null)
+  const fastest = timed.length
+    ? timed.reduce((a, b) => ((a.avgLatencyMs as number) <= (b.avgLatencyMs as number) ? a : b))
+    : undefined
+  return {
+    runs: runs.length || rows.reduce((n, r) => Math.max(n, r.runs), 0),
+    successRate: attempts ? ok / attempts : null,
+    fastest: fastest ? { provider: fastest.provider, ms: fastest.avgLatencyMs as number } : undefined,
+    costUsd: rows.reduce((n, r) => n + r.costUsd, 0),
+  }
+}
+
+// The provider that answered fastest in one saved run, if any answered.
+export function winnerOf(record: ArenaRunRecord): ArenaProviderResult | undefined {
+  const answered = record.results.filter((r) => r.ok)
+  return answered.length ? answered.reduce((a, b) => (a.latencyMs <= b.latencyMs ? a : b)) : undefined
 }

@@ -58,7 +58,8 @@ describe('ArenaPage', () => {
 
     expect(vi.mocked(api.arena).mock.calls[0][0]).toEqual({ blueprintId: 'a1', prompt: 'Review this design' })
 
-    // The scoreboard reloads once the run is saved.
+    // The scoreboard reloads once the run is saved; it lives on the Leaderboard tab.
+    await user.click(screen.getByRole('tab', { name: /Leaderboard/ }))
     const board = await screen.findByRole('table', { name: 'Scoreboard' })
     expect(within(board).getByText('gemini')).toBeInTheDocument()
     expect(api.scoreboard).toHaveBeenCalledTimes(2)

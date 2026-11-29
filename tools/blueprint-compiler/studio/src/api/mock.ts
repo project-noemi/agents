@@ -1,5 +1,7 @@
 import { PROVIDERS } from './types'
 import type {
+  ArenaProviderResult,
+  ArenaRunRecord,
   BlueprintIR,
   BlueprintInput,
   CompileError,
@@ -176,8 +178,8 @@ function validateInput(input: BlueprintInput): ValidateResult {
 }
 
 // Arena runs, newest first, kept in memory like the run history. One result per provider.
-type ArenaResult = { provider: string; ok: boolean; latencyMs: number; inputTokens: number; outputTokens: number; costUsd: number }
-const arenaHistory: ArenaResult[][] = []
+type ArenaResult = ArenaProviderResult
+const arenaHistory: ArenaRunRecord[] = []
 let nextArenaId = 1
 
 export const mockApi: StudioApi = {
@@ -269,11 +271,12 @@ export const mockApi: StudioApi = {
       return
     }
     const id = String(nextArenaId++)
+    const arenaStarted = Date.now()
     const results: ArenaResult[] = []
     yield { type: 'arena', id, blueprint: result.ir.id, providers: [...PROVIDERS] }
 
     for (const provider of PROVIDERS.filter((p) => p !== 'mock')) {
-      results.push({ provider, ok: false, latencyMs: 0, inputTokens: 0, outputTokens: 0, costUsd: 0 })
+      results.push({ provider, ok: false, latencyMs: 0, inputTokens: 0, outputTokens: 0, costUsd: 0, stage: 'provider', errorCodes: ['MOCK_BACKEND'] })
       yield {
         type: 'failed',
         provider,
@@ -291,15 +294,26 @@ export const mockApi: StudioApi = {
       yield { type: 'token', provider: 'mock', text: chunk }
     }
     const usage = { inputTokens: 0, outputTokens: 0, latencyMs: Date.now() - started, costUsd: 0 }
-    results.push({ provider: 'mock', ok: true, ...usage })
-    arenaHistory.unshift(results)
+    results.push({ provider: 'mock', ok: true, model: 'mock-hello-world', ...usage })
+    arenaHistory.unshift({
+      id,
+      at: new Date().toISOString(),
+      durationMs: Date.now() - arenaStarted,
+      blueprintId: req.blueprintId,
+      blueprint: result.ir.id,
+      results,
+    })
     yield { type: 'done', provider: 'mock', model: 'mock-hello-world', usage }
     yield { type: 'end', id }
   },
 
+  async arenaRuns() {
+    return [...arenaHistory]
+  },
+
   async scoreboard() {
     const rows = new Map<string, ScoreboardRow & { latencySum: number }>()
-    for (const r of arenaHistory.flat()) {
+    for (const r of arenaHistory.flatMap((rec) => rec.results)) {
       const row = rows.get(r.provider) ?? {
         provider: r.provider,
         runs: 0,

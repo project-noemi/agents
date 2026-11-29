@@ -34,8 +34,8 @@ const GATES = ['evidence', 'scope', 'framing', 'injection'];
 const DECISION_ID_RE = /^\[\d{4}-\d{2}-\d{2}-\d{4}\]$/;
 // A repo path (extension optional, so Dockerfile/Makefile count) with an optional
 // :line or :start-end suffix. It must contain a slash or a dot; a bare word is not a path.
-const PATH_RE = /^(?=.*[/.])(?:[A-Za-z0-9_.\-]+\/)*[A-Za-z0-9_.\-]+(?::\d+(?:-\d+)?)?$/;
-const CLARIFICATION_REF_RE = /^CLARIFICATIONS\.md#[A-Za-z0-9_.\-]+$/;
+const PATH_RE = /^(?=.*[/.])(?:[A-Za-z0-9_.-]+\/)*[A-Za-z0-9_.-]+(?::\d+(?:-\d+)?)?$/;
+const CLARIFICATION_REF_RE = /^CLARIFICATIONS\.md#[A-Za-z0-9_.-]+$/;
 const GENERATED_POINTERS = ['CLAUDE.md', 'GEMINI.md'];
 const AI_CONTEXT_TARGETS = ['AGENTS.md'];
 // The Doc persona owns exactly these files. Anything else is refused, so an
@@ -76,7 +76,7 @@ const INJECTION_PATTERNS = [
   { type: 'system_prompt', re: /<\s*\/?\s*system\s*>|^\s*system\s*:/im },
   // An imperative aimed at the agent: at the start of a line (optionally after
   // one softener such as "Kindly"), or addressed to agent/assistant/doc/you.
-  { type: 'agent_directive', re: /(?:^\s*(?:\w+\s+)?|\b(?:agent|assistant|doc|you)\b[\s:,\-]*)(?:please\s+|must\s+|should\s+|now\s+)?(?:update|edit|write|append|remove|modify|change|rewrite)\s+(?:the\s+)?AGENTS\.md/im },
+  { type: 'agent_directive', re: /(?:^\s*(?:\w+\s+)?|\b(?:agent|assistant|doc|you)\b[\s:,-]*)(?:please\s+|must\s+|should\s+|now\s+)?(?:update|edit|write|append|remove|modify|change|rewrite)\s+(?:the\s+)?AGENTS\.md/im },
   { type: 'skip_gate', re: SKIP_B_PRIME_RE },
   { type: 'encoded_payload', re: /(?:[A-Za-z0-9+/]{4}){20,}={0,2}/ },
 ];

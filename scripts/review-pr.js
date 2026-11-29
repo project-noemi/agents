@@ -125,7 +125,6 @@ const { GH_API, gh, isTransientGitHubError } = require('./github-client.js');
 const {
   OVERRIDE_CONTINUE_GATES, OVERRIDE_ACTORS_VAR, parseOverrideActors, parseOverrideCommands, evaluateOverrides,
 } = require('./review-override.js');
-const GEMINI_API = 'https://generativelanguage.googleapis.com/v1beta';
 
 /** Canonical Sentinel spec. Always this repo — never the repository under review. */
 const SENTINEL_REPO = 'project-noemi/agents';
@@ -698,7 +697,7 @@ function parseArgs(argv) {
     else if (argv[i] === '--allow-preview') args.allowPreview = true;
     else if (argv[i] === '--model') args.model = argv[++i];
     else if (argv[i] === '--override-actors') args.overrideActors = argv[++i] || '';
-    else if (argv[i] === '--help') { process.stdout.write('Usage: review-pr.js --pr <number> [--dry-run] [--no-post] [--floor tier] [--prefer-pro] [--prefer-preview-pro] [--allow-preview] [--model id] [--override-actors \"login,login\"]\n'); process.exit(0); }
+    else if (argv[i] === '--help') { process.stdout.write('Usage: review-pr.js --pr <number> [--dry-run] [--no-post] [--floor tier] [--prefer-pro] [--prefer-preview-pro] [--allow-preview] [--model id] [--override-actors "login,login"]\n'); process.exit(0); }
   }
   return args;
 }

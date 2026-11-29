@@ -4,11 +4,9 @@ const fs = require('fs');
 const path = require('path');
 const {
     REQUIRED_AGENT_SECTIONS,
-    REQUIRED_GLOBAL_SECTIONS,
     CONTEXT_POINTER,
     discoverAgents,
     extractAgentHeadings,
-    extractTopLevelSections,
     findPlaceholderViolations,
     buildSkillsDist
 } = require('./context_helpers');

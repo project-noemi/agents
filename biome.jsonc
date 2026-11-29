@@ -1,0 +1,62 @@
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "vcs": {
+    "enabled": true,
+    "clientKind": "git",
+    "useIgnoreFile": true
+  },
+  "files": {
+    "includes": [
+      "**/*.js",
+      "**/*.cjs",
+      "**/*.mjs",
+      "**/*.ts",
+      "!**/node_modules",
+      "!**/dist",
+      "!**/build",
+      "!**/coverage"
+    ]
+  },
+  // Formatter settings match the existing style (2 spaces, single quotes,
+  // semicolons) to keep the eventual reformat small. It is configured but NOT
+  // enforced yet: applying it rewrites ~9,600 lines, which would conflict with
+  // in-flight branches. Run `npm run format` as one dedicated commit once they
+  // land, add that commit to .git-blame-ignore-revs, then add `npm run format:check`
+  // to `npm run lint`.
+  "formatter": {
+    "enabled": true,
+    "indentStyle": "space",
+    "indentWidth": 2,
+    "lineWidth": 120
+  },
+  "javascript": {
+    "formatter": {
+      "quoteStyle": "single",
+      "semicolons": "always",
+      "trailingCommas": "all",
+      "arrowParentheses": "always"
+    }
+  },
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "preset": "recommended",
+      "suspicious": {
+        // `while ((m = re.exec(s)) !== null)` is the house idiom for regex scans.
+        "noAssignInExpressions": "off",
+        // Sanitizers strip control characters on purpose (html-to-markdown).
+        "noControlCharactersInRegex": "off",
+        // `${{ ... }}` strings are literal GitHub Actions / Azure Pipelines syntax.
+        "noTemplateCurlyInString": "off"
+      },
+      // Deferred to the reformat commit (mechanical, ~500 lines of churn):
+      "complexity": { "useOptionalChain": "off" },
+      "style": { "useNodejsImportProtocol": "off" },
+      // Provider templates and interface implementations keep documented params.
+      "correctness": { "noUnusedFunctionParameters": "off" }
+    }
+  },
+  "assist": {
+    "enabled": false
+  }
+}

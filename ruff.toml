@@ -1,0 +1,12 @@
+# Ruff config for the ILLUSTRATIVE/LEGACY Python paths (Node.js is canonical).
+# Lint is enforced in CI; `ruff format` is deferred alongside the Biome
+# reformat (see biome.jsonc) so in-flight branches do not conflict.
+target-version = "py312"
+line-length = 120
+
+[lint]
+# pycodestyle errors, pyflakes, and bugbear: real defects, not style churn.
+select = ["E4", "E7", "E9", "F", "B"]
+
+[format]
+quote-style = "double"

@@ -45,7 +45,6 @@
 'use strict';
 
 const { execFileSync } = require('node:child_process');
-const { emit: emitAuditLog } = require('./audit_logger.js');
 
 const REVIEWER_LOGINS = ['noemi-reviewer-bot', 'noemi-reviewer'];
 const LOG_PATH = 'docs/reviews/CALIBRATION.md';
@@ -305,13 +304,13 @@ async function main() {
     '--title', `docs(reviews): calibration entry — #${prNumber} merged over a failing review`,
     '--body', body]);
 
-  emitAuditLog({
+  process.stderr.write(`${JSON.stringify({
     task: 'Calibration auto-log',
     inputs: [`pr=#${prNumber}`, `gates=${verdict.gates.join('+')}`, `model=${verdict.model}`, `token=${tokenSource}`],
     actions: ['detected merge over failing verdict', 'opened calibration entry PR'],
     risks: ['entry awaits human Direction/Reason before it counts as evidence'],
     result: `calibration/pr-${prNumber} opened`,
-  });
+  })}\n`);
 }
 
 module.exports = {

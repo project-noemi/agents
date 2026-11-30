@@ -13,6 +13,9 @@
  *   GET    /api/arena/scoreboard  one row per provider, totalled over the saved Arena runs
  *   GET    /api/blueprints        saved blueprints (summaries)
  *   POST   /api/blueprints        { name, markdown } -> 201 saved blueprint
+ *   POST   /api/blueprints/import { input: { kind: "url"|"registry", ... }, name? }
+ *                                 fetch, validate and save in one step ->
+ *                                 201 { ok: true, blueprint } or 200 compile failure
  *   GET    /api/blueprints/:id    one saved blueprint
  *   PUT    /api/blueprints/:id    { name, markdown }
  *   PATCH  /api/blueprints/:id    { name }  (rename)
@@ -49,6 +52,8 @@ import {
 import { loadServerConfig, RUNTIMES } from "./config.js";
 import { auditFromRequest, writeAudit } from "./audit.js";
 import { runArena } from "./arena.js";
+import { loadHttp } from "./loaders/http.js";
+import { loadRegistry } from "./loaders/registry.js";
 import { createRateLimiter } from "./rate-limit.js";
 import { createBlueprintStore, ID } from "./store/blueprints.js";
 import { StoreError } from "./store/files.js";
@@ -67,6 +72,9 @@ const MAX_RUN_LIMIT = 500;
 const PUBLIC_ROUTES = new Set(["health"]);
 // The routes that call a model, and so cost money.
 const THROTTLED_ROUTES = new Set(["run", "arena"]);
+// Loader failures that are the caller's input, not a server fault (see compile.js).
+const LOAD_CODES = new Set(["LOAD", "LOAD_CONFIG"]);
+const MAX_NAME_CHARS = 100;
 
 // Compare fixed-length digests so neither content nor length leaks through timing.
 const digest = (value) => createHash("sha256").update(value, "utf8").digest();
@@ -276,6 +284,57 @@ export function createServer(opts = {}) {
     log.result = result;
 
     sendJson(res, result.stage === "internal" ? 500 : 200, result);
+  }
+
+  /**
+   * Import: fetch a persona from a URL or registry ref, run it through the same
+   * validate + resolve gate as /api/validate, and only then save its Markdown as
+   * a blueprint. The loaders are the ones validate uses, so the https, redirect,
+   * size and allowlist rules are identical. Nothing is saved on a failure.
+   */
+  async function importBlueprint(req, res, log) {
+    const body = await readObject(req);
+    checkInput(body.input);
+
+    if (body.input.kind === "text") {
+      throw new RequestError(400, "input.kind must be url or registry to import.");
+    }
+
+    if (body.name !== undefined && typeof body.name !== "string") {
+      throw new RequestError(400, "name must be a string.");
+    }
+
+    log.input = body.input;
+
+    const isUrl = body.input.kind === "url";
+    const label = isUrl ? body.input.url : body.input.ref;
+    let result;
+    let markdown;
+
+    try {
+      const loaded = isUrl
+        ? await loadHttp(body.input.url, config.loader)
+        : await loadRegistry(body.input.ref, config.loader);
+      markdown = loaded.markdown;
+      result = await load({ kind: "text", markdown }, { checkOnly: true });
+    } catch (err) {
+      result = LOAD_CODES.has(err?.code)
+        ? { ok: false, stage: "load", errors: [{ code: err.code, message: err.message, path: label }] }
+        : internalFailure(err);
+    }
+
+    log.result = result;
+
+    if (!result.ok) {
+      sendJson(res, result.stage === "internal" ? 500 : 200, result);
+      return;
+    }
+
+    // A blank name falls back to the persona's own title.
+    const name = body.name?.trim() ? body.name : result.ir.title.slice(0, MAX_NAME_CHARS);
+    const blueprint = await viaStore(() => blueprints.create({ name, markdown }));
+
+    sendJson(res, 201, { ok: true, blueprint });
   }
 
   async function run(req, res, log) {
@@ -558,6 +617,7 @@ export function createServer(opts = {}) {
       const { name, markdown } = await readObject(req);
       sendJson(res, 201, await viaStore(() => blueprints.create({ name, markdown })));
     }),
+    route("POST", /^\/api\/blueprints\/import$/, "blueprints.import", importBlueprint),
     route("GET", BP, "blueprints.get", async (_req, res, _log, [id]) => {
       sendJson(res, 200, await viaStore(() => blueprints.get(id)));
     }),

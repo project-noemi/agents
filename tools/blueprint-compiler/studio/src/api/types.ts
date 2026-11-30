@@ -95,6 +95,11 @@ export type SavedBlueprintSummary = {
 
 export type SavedBlueprint = SavedBlueprintSummary & { markdown: string }
 
+// Import: fetch a persona from a URL or registry ref, validate it, and save its
+// Markdown as a blueprint in one step. Nothing is saved when it fails.
+export type ImportInput = Exclude<BlueprintInput, { kind: 'text' }>
+export type ImportResult = { ok: true; blueprint: SavedBlueprint } | CompileFailure
+
 // One row of run history. The server never stores the prompt, the persona text,
 // the output or error messages: only codes.
 //   provider/runtime: who answered, or what was asked for if nothing answered.
@@ -188,6 +193,8 @@ export interface StudioApi {
   saveBlueprint(blueprint: { id?: string; name: string; markdown: string }): Promise<SavedBlueprint>
   renameBlueprint(id: string, name: string): Promise<SavedBlueprint>
   deleteBlueprint(id: string): Promise<void>
+  // The name is optional; the persona's own title is used when it is blank.
+  importBlueprint(input: ImportInput, name?: string): Promise<ImportResult>
   // Newest first.
   listRuns(): Promise<RunRecord[]>
   arena(request: ArenaRequest, signal?: AbortSignal): AsyncIterable<ArenaEvent>

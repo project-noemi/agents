@@ -62,6 +62,14 @@ successful answers and is `null` when there are none. The page ranks rows by suc
 The offline mock answers only for the `mock` provider, as it does on the Studio page. It records Gemini and xAI
 as failed, because they need the server.
 
+## Importing a persona
+
+Choosing **Load from URL** or **Load from registry** turns Save into **Import and save**. It calls
+`POST /api/blueprints/import` with `{ input, name? }`: the server fetches the persona (same loaders and
+allowlist as Validate), validates it, and saves its Markdown as a blueprint. The editor then switches to
+**Write it here** with the saved text. Success is `201 { ok: true, blueprint }`; a load or validation failure
+is `200` with the usual `{ ok: false, stage, errors }` and nothing is saved. The offline mock cannot import.
+
 ## Plugging in the backend
 
 1. Implement the `StudioApi` operations on the server (validate, run as a stream,

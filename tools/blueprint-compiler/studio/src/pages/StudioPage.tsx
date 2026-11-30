@@ -80,6 +80,24 @@ export function StudioPage({ api }: { api: StudioApi }) {
 
   const onSave = () =>
     withBusy(async () => {
+      // A URL or registry source: fetch, validate and save in one step, then
+      // switch the editor to the saved text so later edits save normally.
+      if (form.sourceKind !== 'text') {
+        const input = form.sourceKind === 'url' ? ({ kind: 'url', url: form.url.trim() } as const) : ({ kind: 'registry', ref: form.registryRef.trim() } as const)
+        const imported = await api.importBlueprint(input, form.name.trim() || undefined)
+        if (!imported.ok) {
+          setValidation(imported)
+          setTab('validation')
+          setNotice('Could not import that persona. Nothing was saved; the Validation tab says why.')
+          return
+        }
+        const { blueprint } = imported
+        setForm({ ...form, id: blueprint.id, name: blueprint.name, markdown: blueprint.markdown, sourceKind: 'text' })
+        setValidation(undefined)
+        setNotice(`Imported and saved "${blueprint.name}".`)
+        await refreshSaved()
+        return
+      }
       const result = await api.saveBlueprint({ id: form.id, name: form.name.trim(), markdown: form.markdown })
       setForm({ ...form, id: result.id, name: result.name })
       setNotice(`Saved "${result.name}".`)

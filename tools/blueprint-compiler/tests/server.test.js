@@ -193,6 +193,70 @@ test("server: a registry on a host outside the allowlist is refused", async () =
   }));
 });
 
+test("server: import fetches a URL persona, validates it, and saves its Markdown", async () => {
+  await withPersonaHost({ "/core.md": [200, architect] }, (host) => withEnv(clean, () => withStudio({}, async ({ base, audit }) => {
+    const res = await post(base, "/api/blueprints/import", { input: { kind: "url", url: `${host}/core.md` } });
+    assert.equal(res.status, 201);
+    const made = await res.json();
+    assert.equal(made.ok, true);
+    assert.match(made.blueprint.id, /^[a-f0-9]{24}$/);
+    assert.equal(made.blueprint.name, "Architect — Coding Agent", "a blank name falls back to the persona title");
+    assert.equal(made.blueprint.markdown, architect);
+
+    // It is a normal saved blueprint: it opens, and it is listed.
+    const open = await (await fetch(`${base}/api/blueprints/${made.blueprint.id}`)).json();
+    assert.equal(open.markdown, architect);
+    const named = await (await post(base, "/api/blueprints/import", { input: { kind: "url", url: `${host}/core.md` }, name: "  My copy " })).json();
+    assert.equal(named.blueprint.name, "My copy");
+    assert.equal((await (await fetch(`${base}/api/blueprints`)).json()).length, 2);
+
+    assert.equal(audit()[0].task, "studio:blueprints.import:coding/architect");
+    assert.deepEqual(audit()[0].inputs, ["url:127.0.0.1"]);
+  })));
+});
+
+test("server: import resolves registry refs and saves them", async () => {
+  await withPersonaHost({ "/v1/agents/coding/architect/core.md": [200, architect] }, (host) =>
+    withEnv(clean, () => withStudio({ NOEMI_REGISTRY_URL: host }, async ({ base }) => {
+      const res = await post(base, "/api/blueprints/import", { input: { kind: "registry", ref: "coding/architect@v1" } });
+      assert.equal(res.status, 201);
+      assert.equal((await res.json()).blueprint.markdown, architect);
+    })));
+});
+
+test("server: a failed import saves nothing and reports the stage", async () => {
+  await withPersonaHost({ "/broken.md": [200, broken], "/moved.md": [302, "", { location: "http://169.254.169.254/" }] }, (host) =>
+    withEnv(clean, () => withStudio({}, async ({ base }) => {
+      const attempts = [
+        [{ kind: "url", url: `${host}/broken.md` }, "validate"],        // no Refusal Criteria
+        [{ kind: "url", url: `${host}/moved.md` }, "load"],             // redirect
+        [{ kind: "url", url: "https://example.com/core.md" }, "load"],  // host not allowed
+        [{ kind: "registry", ref: "../etc/passwd" }, "load"],           // bad ref
+      ];
+      for (const [input, stage] of attempts) {
+        const res = await post(base, "/api/blueprints/import", { input });
+        assert.equal(res.status, 200, JSON.stringify(input));
+        const r = await res.json();
+        assert.equal(r.ok, false);
+        assert.equal(r.stage, stage, JSON.stringify(input));
+      }
+      assert.deepEqual(await (await fetch(`${base}/api/blueprints`)).json(), []);
+    })));
+});
+
+test("server: import only accepts url or registry input and a string name", async () => {
+  await withEnv(clean, () => withStudio({}, async ({ base }) => {
+    for (const body of [
+      { input: { kind: "text", markdown: architect } },
+      { input: { kind: "url" } },
+      { input: { kind: "url", url: "https://example.com/core.md" }, name: 5 },
+      {},
+    ]) {
+      assert.equal((await post(base, "/api/blueprints/import", body)).status, 400, JSON.stringify(body));
+    }
+  }));
+});
+
 test("server: run streams start, token, done with the mock provider", async () => {
   await withEnv(clean, () => withStudio({}, async ({ base, audit, rawAudit }) => {
     const prompt = "summarize the confidential prompt marker";

@@ -15,6 +15,7 @@ export function fakeApi(overrides: Partial<StudioApi> = {}): StudioApi {
     saveBlueprint: vi.fn(),
     renameBlueprint: vi.fn(),
     deleteBlueprint: vi.fn(),
+    importBlueprint: vi.fn(),
     listRuns: vi.fn(async () => []),
     arena: vi.fn(() => streamOf([])),
     scoreboard: vi.fn(async (): Promise<ScoreboardRow[]> => []),

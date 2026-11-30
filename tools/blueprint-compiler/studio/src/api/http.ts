@@ -3,6 +3,7 @@ import type {
   ArenaRunRecord,
   ArenaRequest,
   BlueprintInput,
+  ImportResult,
   RunRecord,
   RunRequest,
   SavedBlueprint,
@@ -91,6 +92,12 @@ export const httpApi: StudioApi = {
     request<SavedBlueprint>(`/blueprints/${encodeURIComponent(id)}`, {
       method: 'PATCH',
       body: JSON.stringify({ name }),
+    }),
+
+  importBlueprint: (input, name) =>
+    request<ImportResult>('/blueprints/import', {
+      method: 'POST',
+      body: JSON.stringify({ input, ...(name ? { name } : {}) }),
     }),
 
   listRuns: () => request<RunRecord[]>('/runs'),

@@ -252,6 +252,14 @@ export const mockApi: StudioApi = {
     store.delete(id)
   },
 
+  // The offline mock cannot fetch anything, so an import is always a load failure.
+  async importBlueprint(input) {
+    const result = validateInput(input)
+    return result.ok
+      ? { ok: false, stage: 'load', errors: [{ code: 'LOAD', message: 'The mock backend cannot import. Use the Studio server.' }] }
+      : result
+  },
+
   async listRuns() {
     return [...history]
   },

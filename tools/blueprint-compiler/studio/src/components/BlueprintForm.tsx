@@ -46,6 +46,18 @@ export function BlueprintForm({ form, onChange, running, busy, onValidate, onSav
         </fieldset>
       </div>
 
+      {form.sourceKind !== 'text' ? (
+        <label className="block">
+          Name (optional)
+          <input
+            className="field"
+            value={form.name}
+            placeholder="Defaults to the persona's title"
+            onChange={(e) => set('name', e.target.value)}
+          />
+        </label>
+      ) : null}
+
       {form.sourceKind === 'text' ? (
         <>
           <label className="block">
@@ -94,11 +106,12 @@ export function BlueprintForm({ form, onChange, running, busy, onValidate, onSav
         <button
           type="button"
           className="btn btn-outlined"
-          disabled={busy || form.sourceKind !== 'text' || !hasSource || form.name.trim() === ''}
+          // A URL or registry import takes its name from the persona, so only pasted text needs one.
+          disabled={busy || !hasSource || (form.sourceKind === 'text' && form.name.trim() === '')}
           onClick={onSave}
         >
           <Icon name="save" />
-          {form.id ? 'Save' : 'Save as new'}
+          {form.sourceKind !== 'text' ? 'Import and save' : form.id ? 'Save' : 'Save as new'}
         </button>
       </div>
     </div>

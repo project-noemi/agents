@@ -482,25 +482,49 @@ jobs:
             exit 0
           fi
           
-          # Dismiss all approving reviews
+          # Dismiss all approving reviews.
+          #
+          # The loop reads from a here-string, NOT from a pipe: a `while` on the
+          # right of `|` runs in a subshell, so the counters below never leave it
+          # and the summary reports "no approvals to dismiss" after dismissing
+          # several. Paired with a swallowed API error that made a merge gate
+          # which failed open look exactly like one with nothing to do.
+          #
+          # A dismissal that fails is therefore fatal here. This step IS the merge
+          # gate for blocking findings; if an approval it could not dismiss stays
+          # standing, the PR is still mergeable and the only honest signal left is
+          # a red check.
           REVIEWS=$(gh api "repos/${{ github.repository }}/pulls/${PR_NUMBER}/reviews" \
             --jq '[.[] | select(.state == "APPROVED") | {id: .id, user: .user.login}]')
-          
+
           DISMISSED=0
-          echo "$REVIEWS" | jq -c '.[]' | while read -r review; do
-            REVIEW_ID=$(echo "$review" | jq -r '.id')
-            USER=$(echo "$review" | jq -r '.user')
-            gh api --method PUT \
+          FAILED=0
+          while read -r review; do
+            if [[ -z "$review" ]]; then
+              continue
+            fi
+            REVIEW_ID=$(jq -r '.id' <<< "$review")
+            REVIEW_USER=$(jq -r '.user' <<< "$review")
+            if gh api --method PUT \
               "repos/${{ github.repository }}/pulls/${PR_NUMBER}/reviews/${REVIEW_ID}/dismissals" \
               -f message="Advisory AI review found ${BLOCKING_COUNT} blocking finding(s) (critical or high severity) after this approval. Please review the advisory AI review comment and re-approve when findings are addressed or accepted. See docs/AI_REVIEW_GOVERNANCE.md" \
-              -f event=DISMISS || true
-            echo "Dismissed approval from ${USER} (review ${REVIEW_ID})"
-            DISMISSED=$((DISMISSED + 1))
-          done
-          
+              -f event=DISMISS; then
+              echo "Dismissed approval from ${REVIEW_USER} (review ${REVIEW_ID})"
+              DISMISSED=$((DISMISSED + 1))
+            else
+              echo "::error title=Dismissal failed::Could not dismiss the approval from ${REVIEW_USER} (review ${REVIEW_ID}). Dismissing reviews on a protected branch can be restricted to named people or teams, which excludes this workflow's token."
+              FAILED=$((FAILED + 1))
+            fi
+          done <<< "$(jq -c '.[]' <<< "$REVIEWS")"
+
           if (( DISMISSED > 0 )); then
             echo "::warning title=Approvals dismissed::Dismissed ${DISMISSED} approval(s) due to ${BLOCKING_COUNT} blocking finding(s). Re-approve after reviewing advisory."
-          else
+          elif (( FAILED == 0 )); then
             echo "::notice title=No approvals to dismiss::No existing approvals found on this PR."
+          fi
+
+          if (( FAILED > 0 )); then
+            echo "::error title=Merge gate did not engage::${FAILED} approval(s) survived ${BLOCKING_COUNT} blocking finding(s). Dismiss them by hand before merging."
+            exit 1
           fi
           echo "::notice title=ai-review label kept::The label stays so the next push re-runs advisory without another maintainer click."

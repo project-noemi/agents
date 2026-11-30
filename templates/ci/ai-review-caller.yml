@@ -16,8 +16,17 @@
 # direct Vertex, which needs GCP_WIF_PROVIDER, GCP_SERVICE_ACCOUNT,
 # GOOGLE_CLOUD_PROJECT. AI_REVIEW_ROUTE (auto | gateway | vertex) forces one.
 #
-# The review is ADVISORY: it posts findings as a comment and never approves,
-# merges, or blocks. Do not add it to required status checks.
+# The review's VERDICT is advisory: it posts findings as a comment and never
+# approves or merges, and the job exits green on findings and on by-design
+# halts. It is not verdict-neutral, though — on blocking findings (critical or
+# high) it dismisses standing approvals, so a human must re-approve after
+# reading them.
+#
+# Whether to make the check required is a per-repository decision. Requiring it
+# means required-to-COMPLETE (it kills the review-posted-after-merge race), not
+# required-to-pass. project-noemi/agents requires "AI Review (advisory)" on
+# `develop` — see scripts/setup-branch-protection.sh. Never require the
+# unprivileged "AI Review (fork notice)" probe.
 #
 # GITHUB DEFAULT BLOCK (Decision [2026-11-09-0001]): public repositories block
 # pull_request_target unless an Actions event policy allowlists it for this

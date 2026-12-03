@@ -71,6 +71,12 @@ test('validate reports an unknown level and accepts the known ones', () => {
     assert.deepEqual(validate(complete), []);
 });
 
+test('validate reports a non-object record instead of throwing', () => {
+    for (const value of [null, undefined, 42, 'x', true]) {
+        assert.deepEqual(validate(value), ['record must be an object'], JSON.stringify(value));
+    }
+});
+
 test('validate reports missing fields and wrong types', () => {
     assert.deepEqual(validate({ task: 'x', inputs: 'no' }), [
         'missing required field: actions',

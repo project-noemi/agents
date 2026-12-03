@@ -8,6 +8,13 @@
 
 - 
 
+## Stacked PRs
+
+- [ ] Not part of a stack
+- [ ] Ship together with #N. Merge from the bottom up into develop.
+
+> Native GitHub stacks only (`gh stack` or standard git plus `gh`; never Graphite or the `gt` CLI). See [docs/DEV_AGENT_PROMPT.md § Native GitHub stacked PRs](../docs/DEV_AGENT_PROMPT.md#native-github-stacked-prs) for full rules.
+
 ## Audience Impact
 
 - [ ] Client / Buyer path

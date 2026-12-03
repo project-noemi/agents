@@ -108,6 +108,22 @@ renewal, trial or cancellation deadline surprises them.
   Format plus a short change history (date, field, old value, new value, source). Ephemeral: email
   bodies and pending proposals, discarded at the end of the session. No email text, addresses or
   payment numbers are persisted.
+- **Purpose:** Personal data is processed only to build and maintain the person's own subscription
+  register and its reminders. It is not used for profiling, marketing or any other purpose.
+- **Onward Transfer:** Personal data leaves the person's own accounts and device only in these places:
+  - **Model provider:** Excerpts of matching emails and the person's own messages are sent to the
+    configured LLM to extract fields. In the cloud deployment this is Google (Gemini API), and the
+    deploying organisation's API terms with Google govern retention and use, including whether inputs may
+    be used for training, so deployers choose a tier that does not train on inputs. In the local
+    deployment (local inference gateway) the text never leaves the person's machine. Before anything is
+    sent, the agent cuts each email down to the subscription-relevant parts (sender, subject, date and the
+    lines holding amounts and dates) and runs the PII scan to remove names, postal addresses, phone
+    numbers and payment numbers.
+  - **Google Workspace:** Gmail is read in place, and the optional Sheets register is stored in the
+    person's own Google account.
+  - **Reminder channel:** Reminders carry the provider, the event, the date and the amount, and go only
+    to the recipient the person configured for themselves.
+  - **Log sink:** Receives counts and categories only, never personal data.
 
 ## Boundaries
 
@@ -119,7 +135,9 @@ renewal, trial or cancellation deadline surprises them.
   - Use the minimum mailbox scope: read-only, keyword or sender query, bounded time window.
   - Run the PII scan on anything written to the register or the audit log.
 - **Ask First:**
-  - Before the first Gmail scan, and before widening the time window or adding new search terms.
+  - Before the first Gmail scan, and before widening the time window or adding new search terms. The
+    first request also names the model provider that will read the matching email excerpts, or states
+    that a local model is used.
   - Before merging two entries it believes are duplicates.
   - Before marking a subscription as cancelled (the person confirms the provider has cancelled it).
   - Before setting up recurring reminders or changing where they are delivered.
@@ -151,15 +169,16 @@ model never does calendar arithmetic.
   field (provider, amount, currency, billing cycle, next renewal date).
 - **Email:** With consent, run read-only Gmail searches following `mcp-protocols/gmail.md`, for example
   `subject:(subscription OR renewal OR receipt OR "free trial" OR előfizetés OR számla) newer_than:1y`,
-  plus `from:` queries for providers already in the register. Read only matching messages and extract
-  the fields. Discard the message body after extraction.
+  plus `from:` queries for providers already in the register. Read only matching messages, cut each one
+  down to the subscription-relevant excerpt and run the PII scan before the excerpt is sent to the model
+  for extraction. Discard the message body after extraction.
 
 ### 4. NORMALISE & MATCH
 Map each finding to the register shape, normalise the billing cycle (weekly, monthly, quarterly,
 yearly) and match it against existing entries as `new`, `update` (for example a newer receipt with a
 different amount, which is recorded as a price change), `possible_duplicate` or `unclear`.
-**Skill:** `security/pii-scan` — Strip names, addresses and payment numbers before anything is proposed
-or stored.
+**Skill:** `security/pii-scan` — Strip names, addresses and payment numbers from email excerpts before
+they are sent to the model (step 3), and again before anything is proposed or stored.
 
 ### 5. PROPOSE & CONFIRM
 Present the proposals in one list, each with its source and the exact values found, and let the person

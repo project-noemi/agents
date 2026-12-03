@@ -4,7 +4,7 @@ Every agent (Codex, Claude Code, Gemini, Cursor, or any other) opens pull reques
 
 - Open PRs with `bash scripts/agent-gh.sh pr create ...`, or `node scripts/agent-pr.js` where `gh` is unavailable, with `AGENT_GH_EXPECTED_LOGIN=noemi-agent` set so the wrapper refuses any other account.
 - Never open an agent PR with a human's `gh` login or token, including the reviewing human's own. GitHub blocks a PR's author from approving it, so a human-authored agent PR cannot get human review.
-- Commit as `noemi-agent <311935378+noemi-agent@users.noreply.github.com>`. Commit metadata does not set PR authorship; the token that opens the PR does.
+- Commit as `noemi-agent`, with the author name and GitHub noreply address listed in `docs/MACHINE_IDENTITY.md`. Commit metadata does not set PR authorship; the token that opens the PR does.
 - If no `noemi-agent` token resolves, stop and say so. Do not fall back to human credentials.
 - Approving and merging stay human-only; the machine identity does neither.
 
@@ -30,7 +30,7 @@ To ensure reliability and stability, agents and toolkit components must implemen
 - **Graceful Degradation**: If an MCP tool or external API fails, the agent must explain the error clearly and attempt alternative strategies if available, rather than silently failing.
 - **Exponential Backoff**: Implement exponential backoff retry logic for transient network errors or rate-limiting (429) responses. Use `scripts/resilience_helpers.js` as the canonical Node.js reference implementation.
 - **Standardized Logging**: All technical errors must be logged to `stderr` to allow the orchestrator to capture and report execution failures accurately. Agent observability should leverage the `logging-mcp` protocol for unified access to Loki/Grafana and n8n webhook backends.
-- **Internal Tool & Service Audit Logs**: All Node.js-based tools in `tools/` and reference services in `examples/` that perform automated ingestion, routing, or state mutation must emit a structured JSON Audit Log to `stderr` for every significant operational event, following the same lightweight shape as agent personas.
+- **Internal Tool & Service Audit Logs**: All Node.js-based tools in `tools/` and reference services in `examples/` that perform automated ingestion, routing, or state mutation must emit a structured JSON Audit Log to `stderr` for every significant operational event, following the same lightweight shape as agent personas. Each record carries a `level`: `warn` when a guard refused something or something failed and a person should read it, `info` for everything else the tool reports doing, including anything that fires on every run. A stream where a clean run emits warnings cannot also be where a real refusal is noticed. `scripts/audit_logger.js` writes both levels.
 
 # 🚀 Execution Patterns
 One SecretOps CLI is required in the environment: Infisical, 1Password, the Google Cloud CLI (for Secret Manager), or the Azure CLI (for Key Vault). All sensitive credentials (API keys, DB URLs) MUST be stored in SecretOps and resolved at runtime; never write secrets to disk or hardcode them. When you need to execute scripts, tests, or servers that require credentials, you must wrap the command using the following pattern:

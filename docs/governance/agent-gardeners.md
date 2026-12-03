@@ -43,4 +43,4 @@ A sweep is complete when every repeated pattern found has either an open PR with
 
 Gardening is [Diligence](../lifecycle/DILIGENCE.md) applied over time, complements the [Guardian agents](../agents/guardian/README.md) that monitor agents at run time, and operates inside the [Phase 0 security baseline](../PHASE_ZERO_SECURITY_BASELINE.md) and [`GOVERNANCE.md`](../GOVERNANCE.md).
 
-Related: [codebase as memory](../examples/codebase-as-memory.md), [agent-friendly architecture](../examples/agent-friendly-architecture.md), [software factory](../examples/software-factory.md).
+Related: [codebase as memory](../examples/codebase-as-memory.md), [agent-friendly architecture](../examples/agent-friendly-architecture.md), [software factory](../examples/software-factory.md), [control design principles](control-design-principles.md).

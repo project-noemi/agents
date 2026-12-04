@@ -115,7 +115,8 @@ const {
 } = require('./resolve-gemini-model.js');
 const { getAccessToken, tokenSource } = require('./gcp-token.js');
 const { loadModelConfig, resolveGatewayModel, toGatewayModel } = require('./model-config.js');
-const { chatJson, listChatModels } = require('./model-chat.js');
+const { chatJson, formatModelHttpError, listChatModels } = require('./model-chat.js');
+const { gatewayHeaders, isCloudflareChallenge } = require('./gateway-http.js');
 const http = require('node:http');
 const https = require('node:https');
 const { withRetry } = require('./resilience_helpers.js');
@@ -730,11 +731,11 @@ function geminiPost(url, { token, body, timeoutMs }) {
       port: u.port || undefined,
       path: `${u.pathname}${u.search}`,
       method: 'POST',
-      headers: {
+      headers: gatewayHeaders({
         'Content-Type': 'application/json',
         Authorization: `Bearer ${token}`,
         'Content-Length': payload.length,
-      },
+      }),
     }, (res) => {
       const chunks = [];
       res.on('data', (chunk) => chunks.push(chunk));
@@ -745,6 +746,7 @@ function geminiPost(url, { token, body, timeoutMs }) {
         resolve({
           ok: res.statusCode >= 200 && res.statusCode < 300,
           status: res.statusCode,
+          headers: res.headers,
           text: async () => text,
           json: async () => JSON.parse(text),
         });
@@ -813,7 +815,10 @@ async function callGeminiOnce(model, prompt, token, cfg, fetchImpl) {
     if (typeof fetchImpl === 'function') {
       res = await fetchImpl(url, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        headers: gatewayHeaders({
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        }),
         body: payload,
       });
     } else {
@@ -824,6 +829,11 @@ async function callGeminiOnce(model, prompt, token, cfg, fetchImpl) {
   }
   if (!res.ok) {
     const body = await res.text();
+    if (isCloudflareChallenge(body, res.headers)) {
+      throw formatModelHttpError({
+        label: 'Gemini', model, status: res.status, headers: res.headers, raw: body, apiKey: token,
+      });
+    }
     if (res.status === 404 && cfg.backend === 'vertex' && cfg.location !== 'global') {
       // The publisher catalogue is global; regional availability lags it. A
       // listed-but-unservable model is the likely cause, so say so instead of
@@ -836,9 +846,9 @@ async function callGeminiOnce(model, prompt, token, cfg, fetchImpl) {
       err.status = 404;
       throw err;
     }
-    const err = new Error(`Gemini ${model} → ${res.status} ${body}`);
-    err.status = res.status;
-    throw err;
+    throw formatModelHttpError({
+      label: 'Gemini', model, status: res.status, headers: res.headers, raw: body, apiKey: token,
+    });
   }
   const body = await res.json();
   const text = body?.candidates?.[0]?.content?.parts?.[0]?.text ?? '';

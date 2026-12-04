@@ -819,7 +819,7 @@
   }
   @media (min-width: 960px) {
     .composer {
-      grid-template-columns: minmax(12rem, 1fr) minmax(0, 2.5fr) auto;
+      grid-template-columns: minmax(12rem, 1fr) minmax(9rem, 0.6fr) minmax(0, 2.5fr) auto;
     }
   }
   .composer-run {

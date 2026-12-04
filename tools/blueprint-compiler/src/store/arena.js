@@ -32,6 +32,7 @@ export function arenaRecordFrom(summary, blueprintId) {
     durationMs: count(summary.durationMs),
     ...(blueprintId ? { blueprintId } : {}),
     blueprint: cap(summary.blueprint),
+    ...(summary.runtime ? { runtime: cap(summary.runtime, 20) } : {}),
     results: (summary.results ?? []).map((r) => ({
       provider: cap(r.provider, 40),
       ok: r.ok === true,

@@ -69,7 +69,7 @@ export function ArenaHistory({ runs, blueprints, prompts }: Props) {
                   <span className="hist-main">
                     <span className="hist-title">{label(r)}</span>
                     <span className="text-caption text-medium-emphasis">
-                      {timeAgo(r.at)} · {formatDuration(r.durationMs)} total
+                      {timeAgo(r.at)} · {formatDuration(r.durationMs)} total{r.runtime ? <> · {r.runtime}</> : null}
                       {prompt ? <> · “{snippet(prompt)}”</> : null}
                     </span>
                   </span>

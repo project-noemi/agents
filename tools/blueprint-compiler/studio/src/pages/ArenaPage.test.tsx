@@ -1,5 +1,6 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import type { ArenaRequest } from '../api'
 import { describe, expect, it, vi } from 'vitest'
 import { fakeApi, row, streamOf, usage } from '../test/fake-api'
 import { ArenaPage } from './ArenaPage'
@@ -22,6 +23,22 @@ describe('ArenaPage', () => {
     expect(run).toBeDisabled()
     await user.type(screen.getByRole('textbox', { name: 'Prompt' }), 'hi')
     expect(run).toBeEnabled()
+  })
+
+  it('sends the chosen runtime, and omits it for the server default', async () => {
+    const arena = vi.fn((_req: ArenaRequest) => streamOf([{ type: 'end', id: 'r1' }]))
+    render(<ArenaPage api={fakeApi({ arena })} />)
+    const user = await fillForm()
+    expect(screen.getByRole('combobox', { name: 'Runtime' })).toHaveValue('')
+
+    await user.click(screen.getByRole('button', { name: 'Run' }))
+    await waitFor(() => expect(arena).toHaveBeenCalledTimes(1))
+    expect(arena.mock.calls[0][0]).toEqual({ blueprintId: 'a1', prompt: 'Review this design' })
+
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Runtime' }), 'mastra')
+    await user.click(screen.getByRole('button', { name: 'Run' }))
+    await waitFor(() => expect(arena).toHaveBeenCalledTimes(2))
+    expect(arena.mock.calls[1][0]).toEqual({ blueprintId: 'a1', prompt: 'Review this design', runtime: 'mastra' })
   })
 
   it('runs the chosen blueprint and fills a column per provider', async () => {

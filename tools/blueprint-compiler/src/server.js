@@ -7,7 +7,7 @@
  *   GET    /api/providers         { providers, runtimes }
  *   POST   /api/validate          { input } -> JSON
  *   POST   /api/run               { input, prompt, provider?, runtime?, blueprintId? } -> SSE
- *   POST   /api/arena             { blueprintId, prompt } -> SSE (Sprint 5, every provider at once)
+ *   POST   /api/arena             { blueprintId, prompt, runtime? } -> SSE (Sprint 5, every provider at once)
  *   GET    /api/runs[?limit=N]    run history, newest first
  *   GET    /api/arena/runs[?limit=N]   saved Arena runs, newest first
  *   GET    /api/arena/scoreboard  one row per provider, totalled over the saved Arena runs
@@ -49,7 +49,7 @@ import {
   compileUrl,
   PROVIDERS,
 } from "./compile.js";
-import { loadServerConfig, RUNTIMES } from "./config.js";
+import { loadRuntime, loadServerConfig, RUNTIMES } from "./config.js";
 import { auditFromRequest, writeAudit } from "./audit.js";
 import { runArena } from "./arena.js";
 import { loadHttp } from "./loaders/http.js";
@@ -499,7 +499,7 @@ export function createServer(opts = {}) {
    */
   async function arena(req, res, log) {
     const body = await readObject(req);
-    const { blueprintId, prompt } = body;
+    const { blueprintId, prompt, runtime } = body;
 
     if (!(typeof blueprintId === "string" && ID.test(blueprintId))) {
       throw new RequestError(400, "blueprintId must be a saved blueprint id.");
@@ -510,6 +510,10 @@ export function createServer(opts = {}) {
         400,
         `prompt must be a non-empty string of at most ${MAX_PROMPT_CHARS} characters.`,
       );
+    }
+
+    if (runtime !== undefined && !RUNTIMES.includes(runtime)) {
+      throw new RequestError(400, `runtime must be one of: ${RUNTIMES.join(", ")}.`);
     }
 
     // 404 before any stream starts. The Markdown comes from the saved
@@ -540,8 +544,13 @@ export function createServer(opts = {}) {
       }
     };
 
+    // One runtime for every provider in this run: the one asked for, else the
+    // server default (NOEMI_RUNTIME). A bad server default is reported per
+    // provider by the compiler (code RUNTIME), so it is not recorded here.
+    const effective = runtime ?? loadRuntime();
     const events = runArena({
       prompt,
+      ...(RUNTIMES.includes(effective) ? { runtime: effective } : {}),
 
       // The engine calls this once to check the blueprint and once per
       // provider. The check result is what the audit record describes.
@@ -549,7 +558,7 @@ export function createServer(opts = {}) {
         const checking = extra.checkOnly === true;
 
         try {
-          const result = await load(input, extra);
+          const result = await load(input, { ...extra, ...(runtime ? { runtime } : {}) });
           if (checking) log.result = result;
           return result;
         } catch (err) {

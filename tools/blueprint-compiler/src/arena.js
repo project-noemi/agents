@@ -2,7 +2,8 @@
  * Sprint 5 Arena engine: one blueprint and one prompt, run on every provider
  * at the same time. Yields the ArenaEvent shapes in studio/src/api/types.ts.
  *
- *   arena   first: the compiled blueprint id and the providers that will run
+ *   arena   first: the compiled blueprint id, the providers that will run and
+ *           the runtime they run on (direct or mastra; the mock always runs direct)
  *   start   a provider began (only after its config preflight passed)
  *   token   streamed text; providers interleave
  *   done    a provider answered
@@ -69,6 +70,7 @@ const internalError = (err) => ({
  *   compile: (opts: object) => Promise<object>,
  *   prompt: string,
  *   providers?: string[],
+ *   runtime?: string,
  *   id?: string,
  *   now?: () => number,
  *   onComplete?: (summary: object) => void | Promise<void>,
@@ -78,6 +80,7 @@ export async function* runArena({
   compile,
   prompt,
   providers = PROVIDERS,
+  runtime,
   id = randomBytes(12).toString("hex"),
   now = Date.now,
   onComplete,
@@ -97,7 +100,7 @@ export async function* runArena({
   }
 
   const names = [...new Set(providers)];
-  yield { type: "arena", id, blueprint: checked.ir.id, providers: names };
+  yield { type: "arena", id, blueprint: checked.ir.id, providers: names, ...(runtime ? { runtime: cap(runtime, 20) } : {}) };
 
   const queue = [];
   let wake = null;
@@ -186,6 +189,7 @@ export async function* runArena({
     const summary = {
       id,
       blueprint: checked.ir.id,
+      ...(runtime ? { runtime: cap(runtime, 20) } : {}),
       at: new Date(startedAt).toISOString(),
       durationMs: Math.max(0, Math.round(now() - startedAt)),
       results: names.map((n) => results.get(n)).filter(Boolean),

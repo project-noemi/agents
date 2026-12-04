@@ -15,6 +15,8 @@ export type ArenaColumn = {
 export type ArenaState = {
   status: 'idle' | 'running' | 'done' | 'error'
   blueprint?: string
+  // The runtime every provider in this run used (the mock always runs direct).
+  runtime?: string
   columns: ArenaColumn[]
   // The whole run failed before any provider ran.
   failure?: { stage: Stage; errors: CompileError[] }
@@ -39,7 +41,7 @@ function withColumn(state: ArenaState, provider: string, change: (c: ArenaColumn
 export function arenaReducer(state: ArenaState, event: ArenaEvent): ArenaState {
   switch (event.type) {
     case 'arena':
-      return { ...state, status: 'running', blueprint: event.blueprint, columns: event.providers.map(emptyColumn) }
+      return { ...state, status: 'running', blueprint: event.blueprint, runtime: event.runtime, columns: event.providers.map(emptyColumn) }
     case 'start':
       return withColumn(state, event.provider, (c) => ({ ...c, status: 'streaming', model: event.model ?? c.model }))
     case 'token':

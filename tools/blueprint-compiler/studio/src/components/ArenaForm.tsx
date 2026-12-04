@@ -1,9 +1,12 @@
-import type { SavedBlueprintSummary } from '../api'
+import type { Runtime, SavedBlueprintSummary } from '../api'
+import { RUNTIMES } from '../api'
 import { Icon } from './Icon'
 
 export type ArenaFormState = {
   blueprintId: string
   prompt: string
+  // '' = the server default.
+  runtime: '' | Runtime
 }
 
 type Props = {
@@ -38,6 +41,22 @@ export function ArenaForm({ form, onChange, blueprints, running, onRun }: Props)
           {blueprints.map((b) => (
             <option key={b.id} value={b.id}>
               {b.name}
+            </option>
+          ))}
+        </select>
+      </label>
+
+      <label className="composer-runtime">
+        Runtime
+        <select
+          className="field"
+          value={form.runtime}
+          onChange={(e) => onChange({ ...form, runtime: e.target.value as ArenaFormState['runtime'] })}
+        >
+          <option value="">Server default</option>
+          {RUNTIMES.map((r) => (
+            <option key={r} value={r}>
+              {r === 'direct' ? 'Direct' : 'Mastra'}
             </option>
           ))}
         </select>

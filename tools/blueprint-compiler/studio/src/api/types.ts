@@ -131,13 +131,15 @@ export type RunRecord = {
 export type ArenaRequest = {
   blueprintId: string
   prompt: string
+  // Omit to use the server default (NOEMI_RUNTIME). The mock provider always runs direct.
+  runtime?: Runtime
 }
 
 // One event per message on the Arena stream. Every per-provider event names its
 // provider, so the events of the providers can arrive interleaved.
 export type ArenaEvent =
   // First event: the compiled blueprint and the providers that will run.
-  | { type: 'arena'; id: string; blueprint: string; providers: string[] }
+  | { type: 'arena'; id: string; blueprint: string; providers: string[]; runtime?: string }
   | { type: 'start'; provider: string; model?: string }
   | { type: 'token'; provider: string; text: string }
   | { type: 'done'; provider: string; model?: string; usage: Usage }
@@ -181,6 +183,7 @@ export type ArenaRunRecord = {
   durationMs: number
   blueprintId?: string
   blueprint: string
+  runtime?: string
   results: ArenaProviderResult[]
 }
 

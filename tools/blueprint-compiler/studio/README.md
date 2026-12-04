@@ -62,6 +62,10 @@ successful answers and is `null` when there are none. The page ranks rows by suc
 The offline mock answers only for the `mock` provider, as it does on the Studio page. It records Gemini and xAI
 as failed, because they need the server.
 
+## Arena runtime
+
+The Arena form has a Runtime menu: Server default, Direct or Mastra. One choice applies to every provider in the run (the mock provider always runs direct). The choice is saved on the run record and shown in Run history.
+
 ## Importing a persona
 
 Choosing **Load from URL** or **Load from registry** turns Save into **Import and save**. It calls

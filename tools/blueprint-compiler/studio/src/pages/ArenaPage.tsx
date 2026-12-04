@@ -21,7 +21,7 @@ type ArenaTab = 'live' | 'leaderboard' | 'history'
 // results (live, leaderboard, history) behind tabs instead of one long scroll.
 export function ArenaPage({ api }: { api: StudioApi }) {
   const [blueprints, setBlueprints] = useState<SavedBlueprintSummary[]>([])
-  const [form, setForm] = useState<ArenaFormState>({ blueprintId: '', prompt: '' })
+  const [form, setForm] = useState<ArenaFormState>({ blueprintId: '', prompt: '', runtime: '' })
   const [arena, setArena] = useState<ArenaState>(IDLE_ARENA)
   const [scores, setScores] = useState<ScoreboardRow[]>([])
   const [runs, setRuns] = useState<ArenaRunRecord[]>([])
@@ -76,7 +76,10 @@ export function ArenaPage({ api }: { api: StudioApi }) {
     setArena(ARENA_RUNNING)
     setTab('live')
     try {
-      for await (const event of api.arena(form, controller.signal)) {
+      for await (const event of api.arena(
+        { blueprintId: form.blueprintId, prompt: form.prompt, ...(form.runtime ? { runtime: form.runtime } : {}) },
+        controller.signal,
+      )) {
         if (event.type === 'arena') setPrompts((p) => ({ ...p, [event.id]: prompt }))
         setArena((s) => arenaReducer(s, event))
       }
@@ -159,6 +162,7 @@ export function ArenaPage({ api }: { api: StudioApi }) {
             <div className="space-y-4">
               <h2 className="text-section">
                 Results{arena.blueprint ? <> for <code>{arena.blueprint}</code></> : null}
+                {arena.runtime ? <span className="text-body-sm text-medium-emphasis"> · runtime {arena.runtime}</span> : null}
               </h2>
               <ArenaColumns columns={arena.columns} />
             </div>

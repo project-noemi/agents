@@ -281,7 +281,7 @@ export const mockApi: StudioApi = {
     const id = String(nextArenaId++)
     const arenaStarted = Date.now()
     const results: ArenaResult[] = []
-    yield { type: 'arena', id, blueprint: result.ir.id, providers: [...PROVIDERS] }
+    yield { type: 'arena', id, blueprint: result.ir.id, providers: [...PROVIDERS], runtime: req.runtime ?? 'direct' }
 
     for (const provider of PROVIDERS.filter((p) => p !== 'mock')) {
       results.push({ provider, ok: false, latencyMs: 0, inputTokens: 0, outputTokens: 0, costUsd: 0, stage: 'provider', errorCodes: ['MOCK_BACKEND'] })
@@ -309,6 +309,7 @@ export const mockApi: StudioApi = {
       durationMs: Date.now() - arenaStarted,
       blueprintId: req.blueprintId,
       blueprint: result.ir.id,
+      runtime: req.runtime ?? 'direct',
       results,
     })
     yield { type: 'done', provider: 'mock', model: 'mock-hello-world', usage }

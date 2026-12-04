@@ -205,3 +205,24 @@ test("arena: /api/arena and the scoreboard need the bearer token", async () => {
     assert.equal((await globalThis.fetch(`${base}/api/arena/scoreboard`)).status, 401);
   });
 });
+
+test("arena: runtime is optional, validated, echoed on the first event and saved", () =>
+  withStudio(async ({ base }) => {
+    const bp = await saveBlueprint(base);
+
+    // Omitted: the server default (direct), reported on the first event.
+    const first = await arenaEvents(base, { blueprintId: bp.id, prompt: "hi" });
+    assert.equal(first.events[0].runtime, "direct");
+
+    // Chosen: used for the run, echoed, and kept on the saved record.
+    const mastra = await arenaEvents(base, { blueprintId: bp.id, prompt: "hi", runtime: "mastra" });
+    assert.equal(mastra.events[0].runtime, "mastra");
+    assert.equal(mastra.events.at(-1).type, "end");
+    const runs = await (await fetch(`${base}/api/arena/runs`)).json();
+    assert.deepEqual(runs.map((r) => r.runtime), ["mastra", "direct"]);
+
+    // Unknown: rejected before any stream starts, and nothing is saved.
+    const bad = await post(base, "/api/arena", { blueprintId: bp.id, prompt: "hi", runtime: "bogus" });
+    assert.equal(bad.status, 400);
+    assert.equal((await (await fetch(`${base}/api/arena/runs`)).json()).length, 2);
+  }));

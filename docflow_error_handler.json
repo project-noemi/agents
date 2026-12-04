@@ -1,0 +1,250 @@
+{
+  "name": "docflow_error_handler",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        48,
+        320
+      ],
+      "id": "d3ac5ab9-a4b8-4f22-90b1-b65aab26cf90",
+      "name": "Error Trigger"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Error Handler - Audit Logger\n// Input schema:  Error Trigger output { workflow: { id, name }, execution?: { id, lastNodeExecuted, error: { message } }, trigger?: { error: { message } } }\n// Output schema: { status, httpStatus, workflowName, failedNode, executionId,\n//                  audit: { task, inputs, actions, risks, result, timestamp } }\n// Same audit record shape as the main workflow. No payload, no PII, no secrets, no stack traces.\n\nreturn $input.all().map(item => {\n  const e = item.json;\n  const exec = e.execution ?? {};\n  // Trigger-level failures (e.g. a broken trigger node) arrive under \"trigger\" instead of \"execution\"\n  const rawMessage = exec.error?.message ?? e.trigger?.error?.message ?? \"No error message\";\n\n  const workflowName = e.workflow?.name ?? \"unknown\";\n  const failedNode = exec.lastNodeExecuted ?? \"unknown\";\n  const executionId = String(exec.id ?? \"unknown\");\n\n  return {\n    json: {\n      status: \"unhandled_error\",\n      httpStatus: 500,\n      workflowName,\n      failedNode,\n      executionId,\n      audit: {\n        task: `Unhandled error in workflow: ${workflowName}`,\n        inputs: [],  // intentionally empty: payload/PII is never written to the log\n        actions: [`Failed node: ${failedNode}`, `Execution ID: ${executionId}`],\n        risks: [String(rawMessage).slice(0, 200)],  // truncated, internal detail only\n        result: \"failed\",\n        timestamp: new Date().toISOString(),\n      },\n    },\n  };\n});\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        288,
+        288
+      ],
+      "id": "c8d1fdb5-80db-4996-80fa-17e18e461b7a",
+      "name": "Error Audit Logger"
+    },
+    {
+      "parameters": {
+        "authentication": "webhook",
+        "content": "=🚨 DocFlow unhandled error\nWorkflow: {{ $json.workflowName }}\nFailed node: {{ $json.failedNode }}\nError: {{ $json.audit.risks[0] }}\nExecution: {{ $json.executionId }}\nTime: {{ $json.audit.timestamp }}",
+        "options": {},
+        "embeds": {
+          "values": []
+        },
+        "files": {
+          "values": []
+        }
+      },
+      "type": "n8n-nodes-base.discord",
+      "typeVersion": 2,
+      "position": [
+        560,
+        400
+      ],
+      "id": "7ace90cc-b60c-49c3-aeef-52bda5238387",
+      "name": "Discord Alert",
+      "webhookId": "REDACTED_WEBHOOK_ID",
+      "credentials": {
+        "discordWebhookApi": {
+          "id": "4YUE8I6CHwKPLW3q",
+          "name": "Discord Webhook account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "dataTableId": {
+          "__rl": true,
+          "value": "yDAjtRjEL2soN7PQ",
+          "mode": "list",
+          "cachedResultName": "docflow audit log",
+          "cachedResultUrl": "/projects/OFoFJt55b6EXM7Lq/datatables/yDAjtRjEL2soN7PQ"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "timestamp": "={{ $json.audit.timestamp }}",
+            "execution_id": "={{ $json.executionId }}",
+            "record_id": "",
+            "stage": "={{ $json.audit.task }}",
+            "status": "={{ $json.status }}",
+            "http_status": "={{ $json.httpStatus }}",
+            "needs_review": true,
+            "error_summary": "={{ $json.audit.risks.join('; ') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "timestamp",
+              "displayName": "timestamp",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "execution_id",
+              "displayName": "execution_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "record_id",
+              "displayName": "record_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "stage",
+              "displayName": "stage",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "category",
+              "displayName": "category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "priority",
+              "displayName": "priority",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "http_status",
+              "displayName": "http_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "confidence",
+              "displayName": "confidence",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "needs_review",
+              "displayName": "needs_review",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "boolean",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "error_summary",
+              "displayName": "error_summary",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        560,
+        176
+      ],
+      "id": "f288390f-f14b-46fe-aedf-acff39be238b",
+      "name": "Log Unhandled Error",
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Error Audit Logger",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Error Audit Logger": {
+      "main": [
+        [
+          {
+            "node": "Discord Alert",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Log Unhandled Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "b9e68881-48b6-41bb-bd47-90610cc7840c",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "081388a0991cf9b902d56a4bcf92c6332d365b76677e015dd77ba01320df9376"
+  },
+  "nodeGroups": [],
+  "id": "8ACWJypBfNvn1D9Z",
+  "tags": []
+}

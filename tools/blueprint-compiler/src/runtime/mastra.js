@@ -40,12 +40,13 @@ export function loadMastraConfig({ modelId, timeoutVar }, env = process.env) {
 
 async function loadMastra() {
   try {
-    const [{ Agent }, { noopLogger }] = await Promise.all([
+    const [{ Agent }, { noopLogger }, { createOpenAICompatible }] = await Promise.all([
       import("@mastra/core/agent"),
       import("@mastra/core/logger"),
+      import("@ai-sdk/openai-compatible"),
     ]);
 
-    return { Agent, noopLogger };
+    return { Agent, noopLogger, createOpenAICompatible };
   } catch (cause) {
     const err = configError(
       "@mastra/core could not be loaded. Run `npm install` in " +
@@ -55,6 +56,32 @@ async function loadMastra() {
     err.cause = cause;
     throw err;
   }
+}
+
+/**
+ * The model Mastra calls. A plain { url, apiKey } config makes Mastra build an
+ * OpenAI-compatible client that never asks for token usage on a streamed
+ * reply, so the gateway omits it and every streamed run reports 0 tokens and
+ * $0. Building the client here lets us switch includeUsage on, which sends
+ * stream_options.include_usage exactly like the direct runtime does.
+ */
+function buildModel(config, { createOpenAICompatible }) {
+  if (typeof createOpenAICompatible !== "function") {
+    // Test seam only: an injected Agent without a model factory.
+    return {
+      providerId: PROVIDER_ID,
+      modelId: config.model,
+      url: config.modelUrl,
+      apiKey: config.apiKey,
+    };
+  }
+
+  return createOpenAICompatible({
+    name: PROVIDER_ID,
+    baseURL: config.modelUrl,
+    apiKey: config.apiKey,
+    includeUsage: true,
+  }).chatModel(config.model);
 }
 
 export async function buildMastraAgent(ir, config, deps = {}) {
@@ -69,19 +96,15 @@ export async function buildMastraAgent(ir, config, deps = {}) {
     throw err;
   }
 
-  const { Agent, noopLogger } = deps.Agent ? deps : await loadMastra();
+  const loaded = deps.Agent ? deps : await loadMastra();
+  const { Agent, noopLogger } = loaded;
 
   const agent = new Agent({
     id: String(ir.id).replace(/[^a-zA-Z0-9_-]+/g, "-"),
     name: ir.title,
     description: (ir.sections?.Role ?? "").split("\n")[0],
     instructions: buildSystemPrompt(ir),
-    model: {
-      providerId: PROVIDER_ID,
-      modelId: config.model,
-      url: config.modelUrl,
-      apiKey: config.apiKey,
-    },
+    model: buildModel(config, loaded),
     // Gateway retry policy is the only retry policy.
     errorProcessorDefaults: false,
     maxRetries: 0,

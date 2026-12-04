@@ -454,3 +454,24 @@ test("compile: a direct-runtime run never needs Mastra", async () => {
   const r = await compile({ AI_GW_API_KEY: undefined }, { provider: "mock" });
   assert.equal(r.ok, true);
 });
+test("real Mastra: a streamed run asks for token usage, so tokens and cost are not lost", real, async () => {
+  // Like the real gateway: usage arrives on a streamed reply only when it was asked for.
+  const handler = (req, res) => {
+    const asked = req.body.stream_options?.include_usage === true;
+    res.writeHead(200, { "content-type": "text/event-stream" });
+    const chunk = (o) => res.write(`data: ${JSON.stringify({ id: "c", object: "chat.completion.chunk", created: 1, model: "m", ...o })}\n\n`);
+    chunk({ choices: [{ index: 0, delta: { role: "assistant", content: "hello " }, finish_reason: null }] });
+    chunk({ choices: [{ index: 0, delta: { content: "there" }, finish_reason: "stop" }] });
+    if (asked) chunk({ choices: [], usage: { prompt_tokens: 153, completion_tokens: 12, total_tokens: 165 } });
+    res.write("data: [DONE]\n\n");
+    res.end();
+  };
+  await withLocalGateway(handler, async (gw) => {
+    const seen = [];
+    const r = await withEnv({ ...clean, AI_GW_API_KEY: "test-key", AI_GW_BASE_URL: gw.base }, () =>
+      runMastra(ir, "hello", { ...xai, onToken: (t) => seen.push(t) }));
+    assert.equal(seen.join(""), "hello there");
+    assert.deepEqual([r.usage.inputTokens, r.usage.outputTokens], [153, 12]);
+    assert.deepEqual(gw.requests[0].body.stream_options, { include_usage: true });
+  });
+});

@@ -17,6 +17,6 @@
     "test": "node --import ./tests/helpers/setup.js --test --test-concurrency=1 tests/*.test.js"
   },
   "dependencies": {
-    "@mastra/core": "^1.79.0"
+    "@mastra/core": "1.79.0"
   }
 }

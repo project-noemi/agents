@@ -133,9 +133,9 @@ def run_cycle(
                     logging.info("classification_progress=%s/%s", processed, len(selected))
 
                     async def apply_predictions() -> dict[str, Any]:
-                        writes = apply and any(row["selected_labels"] for row in decisions)
+                        writes = apply and any(row["selected_labels"] for row in decisions)  # noqa: B023 -- runs at once, same batch
                         async with gmail_mcp.open_session(gmail_settings, allow_message_labeling=writes) as session:
-                            return await apply_session(session, decisions, apply=apply, on_completed=completed if apply else None,
+                            return await apply_session(session, decisions, apply=apply, on_completed=completed if apply else None,  # noqa: B023
                                                        on_result=result_log.record)
 
                     result_log.predictions = {row["message_id"]: prediction["prediction"]

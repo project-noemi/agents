@@ -67,6 +67,14 @@ jobs:
       - name: Run repository audit
         run: npm run audit
 
+      - name: Lint JavaScript and TypeScript (Biome)
+        run: npm run lint
+
+      - name: Lint Python (ruff)
+        # Python paths are ILLUSTRATIVE/LEGACY; pinned so a ruff release cannot
+        # turn the gate red without a reviewed bump.
+        run: pipx run ruff==0.17.6 check .
+
       - name: Run fast validation suite
         run: npm test
 

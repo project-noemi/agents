@@ -192,7 +192,7 @@ function decodeEntities(s) {
     const start = j;
     while (j < n && j - start < 32 && isAlnum(s.charCodeAt(j))) j++;
     const name = s.slice(start, j);
-    if (name && s.charCodeAt(j) === 59 && Object.prototype.hasOwnProperty.call(NAMED_ENTITIES, name)) {
+    if (name && s.charCodeAt(j) === 59 && Object.hasOwn(NAMED_ENTITIES, name)) {
       out += NAMED_ENTITIES[name];
       i = j + 1;
     } else if (name && LEGACY_ENTITIES.has(name)) {
@@ -304,7 +304,7 @@ function parseColor(raw, { bareHex = false } = {}) {
   if (text === 'transparent') return {
     r: 0, g: 0, b: 0, a: 0,
   };
-  if (Object.prototype.hasOwnProperty.call(NAMED_COLORS, text)) {
+  if (Object.hasOwn(NAMED_COLORS, text)) {
     const [r, g, b] = NAMED_COLORS[text];
     return {
       r, g, b, a: 1,

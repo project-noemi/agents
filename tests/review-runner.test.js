@@ -864,6 +864,16 @@ test('fleet caller: pull_request_target is label-gated, not unconstrained', () =
     assert.match(yml, /contains\(github\.event\.pull_request\.labels\.\*\.name, 'ai-review'\)/);
 });
 
+test('fleet caller: a PR can be re-reviewed by hand after a description fix', () => {
+    const yml = fs.readFileSync(path.join(__dirname, '..', 'templates/ci/ai-review-caller.yml'), 'utf8');
+    const dispatch = yml.slice(yml.indexOf('\n  workflow_dispatch:'), yml.indexOf('\njobs:'));
+    assert.match(dispatch, /inputs:\n\s+pr:\n[\s\S]*required: true/, 'workflow_dispatch takes a required pr input');
+    // The job gate must let the dispatch through, or the trigger exists and never reviews.
+    assert.match(yml, /\|\|\n\s+github\.event_name == 'workflow_dispatch'\n/);
+    // The number reaches the reusable reviewer; empty on PR events, where it uses the event's own number.
+    assert.match(yml, /with:\n(?:\s+#.*\n)*\s+pr: \$\{\{ github\.event\.inputs\.pr \}\}/);
+});
+
 test('retry predicate: classification is structural, never message-derived', () => {
     const { isTransientGitHubError } = require('../scripts/review-pr.js');
     const withStatus = (status) => Object.assign(new Error(`GitHub GET /x → ${status} {}`), { status });

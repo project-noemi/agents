@@ -1,8 +1,8 @@
 /**
  * Shared provider fallback utility.
  *
- * Retry behavior belongs to gateway.js (withRetry from
- * scripts/resilience_helpers.js).
+ * Retry behavior belongs to gateway.js (withGatewayRetry; it does not use
+ * scripts/resilience_helpers.js, because a retry must never write to stderr).
  * This utility is responsible only for switching to the
  * next configured provider after a provider-availability error.
  *

@@ -108,6 +108,8 @@ test("blueprints: damaged, foreign, mismatched and linked files are skipped by l
   await writeFile(join(dir, `${"a".repeat(24)}.json`), "{");
   await writeFile(join(dir, `${"b".repeat(24)}.json`), JSON.stringify({ id: "c".repeat(24), name: "liar", markdown: "" }));
   await writeFile(join(dir, "outside.json"), JSON.stringify({ id: "d".repeat(24), name: "linked", markdown: "# secret" }));
+  // Readable, but without the updatedAt that list() sorts on.
+  await writeFile(join(dir, `${"e".repeat(24)}.json`), JSON.stringify({ id: "e".repeat(24), name: "undated", markdown: "# x" }));
   let linked = true;
   try {
     await symlink(join(dir, "outside.json"), join(dir, `${"d".repeat(24)}.json`));
@@ -118,6 +120,7 @@ test("blueprints: damaged, foreign, mismatched and linked files are skipped by l
   assert.deepEqual((await s.list()).map((b) => b.id), [good.id]);
   await rejects(s.get("a".repeat(24)), "CORRUPT");
   await rejects(s.get("b".repeat(24)), "CORRUPT");
+  await rejects(s.get("e".repeat(24)), "CORRUPT");
   if (linked) await rejects(s.get("d".repeat(24)), "NOT_FOUND");
 });
 

@@ -65,7 +65,13 @@ export function createBlueprintStore({ dir, maxBytes, maxItems = DEFAULT_MAX_BLU
     } catch {
       throw new StoreError("CORRUPT", "A stored blueprint could not be read.");
     }
-    if (rec?.id !== id || typeof rec.name !== "string" || typeof rec.markdown !== "string") {
+    // list() sorts on updatedAt, so a record without it is as unreadable as one without a name.
+    if (
+      rec?.id !== id ||
+      typeof rec.name !== "string" ||
+      typeof rec.markdown !== "string" ||
+      typeof rec.updatedAt !== "string"
+    ) {
       throw new StoreError("CORRUPT", "A stored blueprint could not be read.");
     }
     return rec;

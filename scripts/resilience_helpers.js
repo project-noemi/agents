@@ -21,7 +21,8 @@
  * @param {Function} [options.delayFor] - Optional (err, attempt) => ms. A finite,
  *   non-negative return replaces the exponential delay for that attempt (e.g. a
  *   server's Retry-After). Anything else keeps the default schedule.
- * @param {Function} [options.onRetry] - ({ attempt, maxRetries, delay, err }) => void.
+ * @param {Function} [options.onRetry] - ({ attempt, maxRetries, delay, err }) => void, where
+ *   `attempt` is the attempt that just failed and `maxRetries` is the total number of attempts.
  *   Default logs to console.warn; pass a no-op when stderr is reserved (e.g. JSON audit output).
  * @returns {Promise<*>}
  */
@@ -52,7 +53,8 @@ async function withRetry(fn, options = {}) {
       const delay = Number.isFinite(custom) && custom >= 0
         ? Math.round(custom)
         : Math.round(exponentialDelay + jitter);
-      onRetry({ attempt: attempt + 1, maxRetries, delay, err });
+      // maxRetries counts retries, so the run makes maxRetries + 1 attempts in all.
+      onRetry({ attempt: attempt + 1, maxRetries: maxRetries + 1, delay, err });
       await sleep(delay);
     }
   }

@@ -63,6 +63,19 @@ function toCompileError(err) {
 const describeFailure = (e) =>
   Number.isInteger(e.status) ? `HTTP ${e.status}` : e.name;
 
+// A run that fails after streaming was still billed for what it produced, but
+// providers report no usage on failure. Estimate it at about 4 characters per
+// token and count the whole persona as input: for a spending cap, an
+// over-estimate is the safe side.
+const CHARS_PER_TOKEN = 4;
+
+function estimateFailedUsage({ model, markdown, prompt, streamedChars }, prices) {
+  const inputTokens = Math.ceil((String(markdown).length + String(prompt).length) / CHARS_PER_TOKEN);
+  const outputTokens = Math.ceil(streamedChars / CHARS_PER_TOKEN);
+  const cost = model ? costUsd({ model, inputTokens, outputTokens }, prices) : null;
+  return { estimated: true, inputTokens, outputTokens, ...(cost === null ? {} : { costUsd: cost }) };
+}
+
 export const PROVIDERS = Object.keys(DIRECT);
 
 /**
@@ -142,10 +155,14 @@ export async function compileSource(markdown, source, opts = {}) {
   // This flag covers the entire provider chain. Once true, no later provider
   // may run, because its output would be appended to a partial answer.
   let emittedOutput = false;
+  // What was streamed and by whom, so a run that fails mid-answer can be priced.
+  let streamedChars = 0;
+  let answering = null;
 
   const emitToken = (text) => {
     if (typeof text !== "string" || text.length === 0) return;
     emittedOutput = true;
+    streamedChars += text.length;
     opts.onToken?.(text);
   };
 
@@ -153,6 +170,7 @@ export async function compileSource(markdown, source, opts = {}) {
     Object.entries(DIRECT).map(([name, run]) => [
       name,
       async (input) => {
+        answering = name;
         try {
           if (runtime === "mastra" && LIVE[name]) {
             return await runMastra(ir, input, {
@@ -215,13 +233,14 @@ export async function compileSource(markdown, source, opts = {}) {
 
   const fallbacksUsed = [];
   opts.onStart?.({ provider: preferred, runtime });
+  const prompt = opts.prompt ?? "Hello from the Blueprint Compiler.";
 
   try {
     const run = await runWithFallbacks({
       preferred,
       fallbacks,
       providers,
-      input: opts.prompt ?? "Hello from the Blueprint Compiler.",
+      input: prompt,
       onFallback: ({ provider, error }) =>
         fallbacksUsed.push({
           provider,
@@ -246,11 +265,16 @@ export async function compileSource(markdown, source, opts = {}) {
   } catch (err) {
     if (!isProviderError(err)) throw err;
 
+    const usage = emittedOutput && answering
+      ? estimateFailedUsage({ model: LIVE[answering]?.modelId(), markdown, prompt, streamedChars }, prices)
+      : null;
+
     return {
       ok: false,
       stage: "provider",
       errors: [toCompileError(err)],
       fallbacks: fallbacksUsed,
+      ...(usage ? { usage } : {}),
     };
   }
 }

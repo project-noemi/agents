@@ -313,6 +313,71 @@ test("config: cap, timezone, throttle and price settings are validated at startu
   }
 });
 
+// ---- runs that fail after streaming ---------------------------------------
+
+// Streams one token, then a malformed event: the provider fails mid-answer.
+const failMidStream = (req, res) => {
+  res.writeHead(200, { "content-type": "text/event-stream" });
+  res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: "hello" } }] })}\n\n`);
+  res.end("data: {not json\n\n");
+};
+const PRICED_GROK = '{"grok-test":{"inputPerMTok":2,"outputPerMTok":10}}';
+const liveEnv = (base) => ({
+  AI_GW_API_KEY: "sk-test-key", AI_GW_BASE_URL: base, AI_GW_MAX_RETRIES: "0",
+  XAI_MODEL: "grok-test", NOEMI_PRICE_TABLE: PRICED_GROK,
+});
+
+test("compile: a run that fails after streaming carries an estimated, priced usage", () =>
+  withLocalGateway(failMidStream, ({ base }) =>
+    withEnv({ ...clean, ...liveEnv(base) }, async () => {
+      const prompt = "Summarise the plan.";
+      const r = await compileText(architect, { repoRoot: fixtures, provider: "xai", fallbacks: [], prompt });
+      assert.equal(r.ok, false);
+      assert.equal(r.usage.estimated, true);
+      // About 4 characters per token, with the whole persona counted as input.
+      const inputTokens = Math.ceil((architect.length + prompt.length) / 4);
+      assert.equal(r.usage.inputTokens, inputTokens);
+      assert.equal(r.usage.outputTokens, 2, `"hello" is 5 characters`);
+      assert.equal(r.usage.costUsd, costUsd({ model: "grok-test", inputTokens, outputTokens: 2 }, loadPriceTable({ NOEMI_PRICE_TABLE: PRICED_GROK })));
+      assert.ok(r.usage.costUsd > 0);
+    })));
+
+test("compile: a run that fails before any output carries no usage", () =>
+  withLocalGateway((req, res) => {
+    res.writeHead(500);
+    res.end("down");
+  }, ({ base }) =>
+    withEnv({ ...clean, ...liveEnv(base) }, async () => {
+      const r = await compileText(architect, { repoRoot: fixtures, provider: "xai", fallbacks: [] });
+      assert.equal(r.ok, false);
+      assert.equal(r.usage, undefined, "nothing was produced, so nothing is charged");
+    })));
+
+test("server: a run that fails mid-stream still adds its estimated cost to today's spend", () =>
+  withLocalGateway(failMidStream, ({ base: gw }) =>
+    withStudio({ NOEMI_DAILY_SPEND_CAP_USD: "100" }, async ({ base, dataDir }) =>
+      withEnv(liveEnv(gw), async () => {
+        const res = await post(base, "/api/run", { input: { kind: "text", markdown: architect }, provider: "xai" });
+        const events = (await res.text()).split("\n\n").filter(Boolean).map((b) => JSON.parse(b.slice(6)));
+        assert.equal(events.at(-1).type, "error");
+        assert.ok(await createSpendLedger({ dir: dataDir }).spentToday() > 0, "the partial answer was billed");
+      }))));
+
+test("server: an Arena provider that fails mid-stream is charged in its row, the scoreboard, and the spend", () =>
+  withLocalGateway(failMidStream, ({ base: gw }) =>
+    withStudio({ NOEMI_DAILY_SPEND_CAP_USD: "100" }, async ({ base, dataDir }) =>
+      withEnv({ ...liveEnv(gw), GEMINI_MODEL: "gemini-test", NOEMI_PRICE_TABLE: '{"grok-test":{"inputPerMTok":2,"outputPerMTok":10},"gemini-test":{"inputPerMTok":1,"outputPerMTok":1}}' }, async () => {
+        const bp = await saveBlueprint(base);
+        const { text } = await arena(base, bp.id);
+        const events = text.split("\n\n").filter(Boolean).map((b) => JSON.parse(b.slice(6)));
+        assert.ok(events.some((e) => e.type === "failed" && e.provider === "xai"));
+
+        const xai = (await (await fetch(`${base}/api/arena/scoreboard`)).json()).find((r) => r.provider === "xai");
+        assert.equal(xai.failed, 1);
+        assert.ok(xai.costUsd > 0, "the failed answer's cost is on the scoreboard");
+        assert.ok(await createSpendLedger({ dir: dataDir }).spentToday() >= xai.costUsd);
+      }))));
+
 // ---- damaged ledger --------------------------------------------------------
 
 test("spend ledger: valid JSON in the wrong shape is refused, not read as zero", async () => {

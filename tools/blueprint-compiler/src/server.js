@@ -392,7 +392,8 @@ export function createServer(opts = {}) {
       // Intentionally ignored; see above.
     }
 
-    if (result.ok) await recordSpend(result.run.usage?.costUsd);
+    // A run that failed after streaming carries an estimated cost (compile.js).
+    await recordSpend(result.ok ? result.run.usage?.costUsd : result.usage?.costUsd);
 
     if (result.ok) {
       const {
@@ -613,9 +614,12 @@ export function createServer(opts = {}) {
     }
 
     try {
-      const hostname = new URL(
-        `http://${req.headers.host ?? ""}`,
-      ).hostname.toLowerCase();
+      let hostname = "";
+      try {
+        hostname = new URL(`http://${req.headers.host ?? ""}`).hostname.toLowerCase();
+      } catch {
+        // A Host that is not a valid authority is rejected like an unknown one.
+      }
 
       if (!allowedHostnames.has(hostname)) {
         throw new RequestError(421, "Unexpected Host header.");

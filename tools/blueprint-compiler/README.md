@@ -81,7 +81,7 @@ Failure handling, in order:
    (`PROVIDER_CONFIG`). A typo in a fallback no longer waits for the preferred
    provider to fail. Repeated names run once.
 2. **Retry on the same provider.** 429, 5xx, and network failures retry with
-   exponential backoff (`scripts/resilience_helpers.js`). Timeouts are not retried.
+   exponential backoff (`withGatewayRetry` in `src/providers/gateway.js`). Timeouts are not retried.
 3. **Fall back.** Once retries are spent, or on a timeout, the next provider runs.
 4. **Fail closed.** 4xx, config errors, and `PROVIDER_EMPTY` (a blocked prompt, a
    safety/recitation/content filter stop, or an empty answer) never fall back.
@@ -300,7 +300,7 @@ this clone's real `skills/`. The CLI tests clear the variable and cover the defa
 
 ### Cost, Arena history, spending cap and throttle
 
-**Cost.** Every answer's `usage.costUsd` is worked out from a price table: USD per million tokens, keyed by model id (a `vendor/` prefix is ignored). The table is `DEFAULT_PRICES` in `src/config.js`, and `NOEMI_PRICE_TABLE` (JSON, `{"<model id>":{"inputPerMTok":0.3,"outputPerMTok":2.5}}`) replaces entries without a code change. It ships with the mock (free) and the two default live models, `gemini-3.8-flash` ($0.75 in / $3.75 out) and `grok-4.6` ($2 in / $6 out); if you set `GEMINI_MODEL` or `XAI_MODEL` to something else, add that model. Rates are one flat figure per model (no cached-input discount, no higher xAI rate above 200K-token prompts), and Gemini 3.8 Flash's introductory price doubles on 2027-01-01. A live model with no entry costs 0 on the scoreboard, and is refused while a spending cap is set.
+**Cost.** Every answer's `usage.costUsd` is worked out from a price table: USD per million tokens, keyed by model id (a `vendor/` prefix is ignored). The table is `DEFAULT_PRICES` in `src/config.js`, and `NOEMI_PRICE_TABLE` (JSON, `{"<model id>":{"inputPerMTok":0.3,"outputPerMTok":2.5}}`) replaces entries without a code change. It ships with the mock (free) and the two default live models, `gemini-3.8-flash` ($0.75 in / $3.75 out) and `grok-4.6` ($2 in / $6 out); if you set `GEMINI_MODEL` or `XAI_MODEL` to something else, add that model. Rates are one flat figure per model (no cached-input discount, no higher xAI rate above 200K-token prompts), and Gemini 3.8 Flash's introductory price doubles on 2027-01-01. A live model with no entry costs 0 on the scoreboard, and is refused while a spending cap is set. A run that fails after it has started streaming was still billed by the provider, which reports no usage on failure. So the compiler estimates it at about 4 characters per token, counting the whole persona as input, and marks it `usage.estimated: true`. That cost goes into the spend ledger and the failed Arena row. The estimate leans high on purpose. A run that fails before any output is not charged.
 
 **Arena history and scoreboard.** Each finished Arena run adds one line to `arena.jsonl` in the data folder (provider, model, latency, tokens, cost, error codes; never the prompt or any text). `GET /api/arena/runs[?limit=N]` lists them, newest first, and `GET /api/arena/scoreboard` returns one row per provider totalled over the saved runs. The newest `NOEMI_STUDIO_MAX_ARENA_RUNS` (default 500) are kept, so totals cover those. `/api/runs` rows now carry `costUsd` too.
 

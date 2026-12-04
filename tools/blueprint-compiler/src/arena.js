@@ -140,7 +140,15 @@ export async function* runArena({
       });
 
       if (!result?.ok) {
-        return fail(result?.stage ?? "provider", (result?.errors ?? []).map(safeError));
+        const row = fail(result?.stage ?? "provider", (result?.errors ?? []).map(safeError));
+        // A provider that failed mid-answer was still billed (estimated in compile.js).
+        const spent = result?.usage ?? {};
+        return {
+          ...row,
+          inputTokens: count(spent.inputTokens),
+          outputTokens: count(spent.outputTokens),
+          costUsd: money(spent.costUsd),
+        };
       }
 
       const { model, output, usage = {} } = result.run ?? {};

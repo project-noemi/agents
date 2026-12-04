@@ -458,7 +458,7 @@ class GuardianEvaluator:
                     raise GuardianModelError(
                         f"judge returned unparseable JSON: {exc}"
                     ) from exc
-            raise GuardianModelError("judge returned no JSON object")
+            raise GuardianModelError("judge returned no JSON object") from None
 
     # -- Routing logic -----------------------------------------------------
 

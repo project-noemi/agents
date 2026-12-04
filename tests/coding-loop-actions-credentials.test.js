@@ -237,7 +237,7 @@ test('AGENT_GH_USE_CLASSIC selects the classic producer secret in both modes and
     env: classic,
   });
   assert.equal(direct.AGENT_GH_TOKEN_CLASSIC, 'direct-classic');
-  assert.equal(Object.prototype.hasOwnProperty.call(direct, 'AGENT_GH_TOKEN'), false);
+  assert.equal(Object.hasOwn(direct, 'AGENT_GH_TOKEN'), false);
 
   const names = runMain(['--secret-names'], classic);
   assert.equal(names.code, 0);

@@ -694,7 +694,7 @@ async function completeThroughStageB(input) {
   const { completeStageA } = require('./sufficiency.js');
   const intake = completeStageA(input);
   const drafted = draftPlan({ ...input, intake });
-  const statedIssue = input && Object.prototype.hasOwnProperty.call(input, 'issueText')
+  const statedIssue = input && Object.hasOwn(input, 'issueText')
     ? input.issueText
     : issueText(input && input.issue, input && input.scan);
   const plan = await runPlanRedTeam(drafted, {

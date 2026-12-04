@@ -89,3 +89,13 @@ test("success payload carries resolved refs beside the IR", async () => {
   const out = JSON.parse(r.stdout);
   assert.deepEqual(out.resolved.skills.map((s) => s.path), ["skills/verification/pre-flight-check.md"]);
 });
+
+test("usage errors exit 2 with the usage text and no audit line", async () => {
+  for (const args of [[], ["build", fixture("architect.core.md")], ["compile"], ["compile", fixture("architect.core.md"), "--nope"]]) {
+    const r = await run(args);
+    assert.equal(r.code, 2, args.join(" "));
+    assert.match(r.stderr, /^Usage: blueprint-compiler compile/m);
+    assert.equal(r.stdout, "");
+    assert.doesNotMatch(r.stderr, /"task"/);
+  }
+});

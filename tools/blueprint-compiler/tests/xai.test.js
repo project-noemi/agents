@@ -196,3 +196,23 @@ test("an empty or filtered completion fails closed with PROVIDER_EMPTY", async (
     );
   }
 });
+test("a stream error event is noFallback only once output has started", async () => {
+  const cases = [
+    [[{ choices: [{ index: 0, delta: { content: "half" } }] }, { error: { message: "boom" } }], true],
+    [[{ error: { message: "boom" } }], false],
+  ];
+  for (const [events, noFallback] of cases) {
+    await withEnv({ AI_GW_API_KEY: "test-key" }, () =>
+      withFetch(async () => sseResponse(events), async () => {
+        await assert.rejects(
+          () => runXai(ir, "hello"),
+          (err) => {
+            assert.match(err.message, /xAI returned a stream error/);
+            assert.equal(err.noFallback, noFallback);
+            return true;
+          }
+        );
+      })
+    );
+  }
+});

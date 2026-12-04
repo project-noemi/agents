@@ -70,7 +70,7 @@ Reusable skills in `skills/` must include the following required headings:
 The `Audit Log` requirement must include a mandatory JSON shape: `{ "task": "...", "inputs": [], "actions": [], "risks": [], "result": "..." }`. The audit record must explicitly exclude secrets, credentials, and PII.
 
 #### Technical Emission
-Agents must emit their JSON Audit Log to `stderr` separately from the primary user-facing payload (Decision [2026-04-13]).
+Agents must emit their JSON Audit Log to `stderr` separately from the primary user-facing payload (Decision [2026-04-13]). Tools and services using `scripts/audit_logger.js` add a `level` to each record: `warn` for a refusal or failure a person should read, `info` for routine activity.
 
 ### 3. Contract and Generator Drift Must Fail Fast
 

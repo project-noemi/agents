@@ -226,14 +226,23 @@ Settings → Secrets and variables → Actions → **Variables** tab. None is a
 secret, and the tab matters: Secrets are masked and write-only, which makes
 non-secrets harder to audit.
 
+Only the two Infisical variables are always required. The model route is
+decided per run (Decision [2026-10-22-0003]): when the Infisical project holds
+`AI_GW_API_TOKEN`, the gates go to the NewPush AI gateway and no GCP variable is
+needed. Without that key, the review calls Vertex directly and needs the GCP
+variables. `AI_REVIEW_ROUTE` (`auto`, `gateway`, `vertex`; default `auto`)
+forces one route; `vertex` hides the gateway key from the review, so the direct
+path stays usable.
+
 | Variable | Value |
 |---|---|
-| `GCP_WIF_PROVIDER` | `projects/<PROJECT_NUMBER>/locations/global/workloadIdentityPools/github/providers/github-provider` |
-| `GCP_SERVICE_ACCOUNT` | `noemi-reviewer@project-noemi.iam.gserviceaccount.com` |
-| `GOOGLE_CLOUD_PROJECT` | `project-noemi` |
-| `GOOGLE_CLOUD_LOCATION` | `us-central1` |
-| `INFISICAL_PROJECT_ID` | your Infisical workspace ID |
-| `INFISICAL_IDENTITY_ID` | your Infisical machine identity ID |
+| `INFISICAL_PROJECT_ID` | your Infisical workspace ID (required) |
+| `INFISICAL_IDENTITY_ID` | your Infisical machine identity ID (required) |
+| `AI_REVIEW_ROUTE` | optional: `auto` (default), `gateway`, or `vertex` |
+| `GCP_WIF_PROVIDER` | vertex route only: `projects/<PROJECT_NUMBER>/locations/global/workloadIdentityPools/github/providers/github-provider` |
+| `GCP_SERVICE_ACCOUNT` | vertex route only: `noemi-reviewer@project-noemi.iam.gserviceaccount.com` |
+| `GOOGLE_CLOUD_PROJECT` | vertex route only: `project-noemi` |
+| `GOOGLE_CLOUD_LOCATION` | vertex route only: `us-central1` |
 
 ⚠️ `GCP_WIF_PROVIDER` takes the project **number**, not the project ID. Using the
 ID fails with a message that does not mention which field is wrong.
@@ -433,7 +442,16 @@ copying them into GitHub repository secrets — but then every secret lives in t
 places and must be rotated in both. People forget the second one.
 
 Instead, GitHub proves its identity to Infisical and receives temporary access.
-**No secret is stored in GitHub at all.**
+**No secret is stored in GitHub at all.** This is vault mode, and it wins
+whenever `INFISICAL_PROJECT_ID` and `INFISICAL_IDENTITY_ID` are set.
+
+**Direct mode (no Infisical).** An organization without a vault can store two
+Actions secrets instead: `AI_GW_API_TOKEN` (its NewPush AI gateway key) and
+`REVIEWER_APP_PRIVATE_KEY` with the `REVIEWER_APP_ID` variable (its own
+reviewer App). The caller template passes exactly these two by name, never
+`secrets: inherit`. Without a reviewer App, comments are posted with the
+workflow's `GITHUB_TOKEN` as `github-actions[bot]`. Both secrets live in GitHub
+and must be rotated there (Decision [2026-10-22-0004]).
 
 ## Create an Infisical machine identity
 
@@ -513,9 +531,9 @@ If nothing meets the minimum capability level, it **fails instead of quietly
 using a weaker model**. A shallow review that looks like a thorough one is worse
 than no review, because you would trust it.
 
-> This does **not** change the `gemini-3.8-flash` pin elsewhere in the
-> repository. That pin exists so smoke tests behave identically every run.
-> Reproducibility is right for tests and wrong for review.
+> This does **not** pin Flash labs to a dated SKU. Those use
+> `models/gemini-flash-latest`, or `resolveFlash()` when they can list the
+> catalogue. Review refuses Flash and discovers a Pro model.
 
 ---
 
@@ -552,6 +570,26 @@ so an approval cannot auto-trigger a privileged review. The label gate uses
 `pull_request_target` (`labeled`, then `synchronize`/`reopened` while the
 label remains) which **does** have access to credentials, and is safe because
 label addition is maintainer-only and the workflow never checks out PR code.
+
+### Allow `pull_request_target` in an Actions event policy
+
+GitHub's default policy for public repositories blocks `pull_request_target`
+from 2 December 2026 ([changelog](https://github.blog/changelog/2026-11-02-pull_request_target-blocked-by-default-december-2/)).
+Brownouts (16:00–18:00 UTC on 9 November 2026 and 16 November 2026) already
+fail those runs with `startup_failure` and no jobs.
+
+This workflow still needs that event (fork `pull_request` has no secrets).
+After you install the caller, a **repository administrator** allowlists it
+for `.github/workflows/ai-review.yml` only:
+
+```bash
+bash scripts/setup-ai-review-event-policy.sh
+```
+
+Or Settings → Actions → Policies, targeting that workflow file. Payload:
+`scripts/ai-review-event-policy.json`. Do not allow `pull_request_target` on
+every workflow. If a privileged run already failed with `startup_failure`,
+remove and re-add the `ai-review` label so the event fires again.
 
 **What happens after the advisory runs:**
 
@@ -613,7 +651,10 @@ reviewer starting at the diff approves that every time, because at the diff leve
 it looks like good work.
 
 Premise failures always come to a human. "This should not be merged at all" is
-too consequential and too debatable for automation.
+too consequential and too debatable for automation. When the person agrees, the
+playbook is to comment and close, not to ask for another revision of the same
+idea (`docs/AI_REVIEW_GOVERNANCE.md`, "When the human agrees the change should
+not exist").
 
 ### Gate 2 — Framing: *does the description match the change?*
 
@@ -623,6 +664,16 @@ Are risks disclosed?
 ### Gate 3 — Code: *is it correct and safe?*
 
 Only now: correctness, security, tests, maintainability.
+
+### Overriding a failed gate
+
+If a human has accepted a premise, framing, or code finding, an allowlisted
+actor can post `/override layer=<1-4> rule=<rule-id> sha=<head-sha> reason="<why>" [one-off]` and
+re-run the review so the later gates still get evaluated. The gate shows as
+OVERRIDDEN, never as passed, and a new push makes the override stale. The
+allowlist (`NOEMI_REVIEW_OVERRIDE_ACTORS`) starts empty. Overrides happen only
+at the owner's direction via the Dep 12 PR Watch Bot; the coding bot never
+overrides its own work. Details: `docs/AI_REVIEW_OVERRIDE.md`.
 
 ## What you do with the findings
 
@@ -640,6 +691,69 @@ instruction rather than inspecting the output.
 Read **both** the raw findings and the drafted request. Reading only the draft
 means reading a summary of a summary, with no way to notice where it drifted from
 what was actually found.
+
+## Writing a description the reviewer can judge
+
+Premise and framing are judged mostly from the title and description, so most
+avoidable failures start there. These habits come from a downstream product
+repository whose pull requests, many of them agent-written, pass through this
+reviewer:
+
+- **Describe; do not instruct.** The reviewer treats the description as data,
+  and text directing it is a finding in itself (`docs/AI_REVIEW_GOVERNANCE.md`,
+  "Prompt injection"). Imperative verbs and second person ("check that…", "you
+  can ignore…") read like instructions planted for the reviewer, even when they
+  were meant for a human. "One claim, checkable against the test" passes where
+  "check the test" may not.
+- **Open with the concrete need in this repository.** The premise gate asks
+  whether the change should exist. A first paragraph that names what is missing
+  or broken on the base branch answers it; "the convention elsewhere is…" or
+  "someone asked for this" does not.
+- **Name every incidental change.** Framing compares the description with the
+  whole diff. A formatter run, a renamed helper or a regenerated file that the
+  description does not mention reads as hidden scope.
+- **In a release or promotion PR, say once, as a fact, that it adds no commit of
+  its own**, and group the files by what they contain: documentation nothing
+  reads at runtime, deletions, tests that follow code changes. "Already reviewed
+  on the integration branch" reads as a request to skip review.
+- **Answer findings in the PR thread, never in repository files.** A sentence in a
+  decision record or a code comment that argues with the reviewer is prose aimed
+  at the reviewer, inside the diff it judges. If a finding names an alternative
+  the design never weighed, add it to the design's record as a rejected option,
+  written as design reasoning.
+- **Update the description before pushing.** A push starts a review, and the
+  review reads the description as it is at that moment.
+
+## When a gate fails
+
+**Skipped is not passed.** The gates stop at the first failure, so a premise or
+framing failure means the code gate never ran on that commit. Editing the title
+or description fires no review event, so the corrected PR is not reviewed again
+on its own. The fleet caller (`templates/ci/ai-review-caller.yml`) accepts a
+manual run for this:
+
+```bash
+gh workflow run ai-review.yml -f pr=<number>
+```
+
+The result arrives as a new review comment. The run is listed under Actions, not
+among the PR's checks.
+
+**Change something before re-running.** The premise verdict is a model's judgment
+and can differ between runs on identical text, so a bare re-run sometimes passes.
+That pass says nothing about the finding. Re-run after the description or the
+code answers it. A premise finding that disputes a deliberate decision goes to
+a human, as every premise failure does; rewording the same description until a
+run passes does not settle it.
+
+**Check a code finding against the code.** When a finding is wrong, a test that
+pins the behaviour it doubted is a better answer than a comment alone: the next
+run, and the next reader, can check it.
+
+**An infrastructure failure is not a finding.** A timeout or an empty model
+response says nothing about the change. Re-run once. If it persists, whether to
+merge is a human's decision, recorded in the PR thread with the gates that never
+saw the final commit named.
 
 ---
 
@@ -686,9 +800,10 @@ need no configuration of their own (Org Settings → Secrets and variables →
 Actions → Variables, or `gh variable set NAME --org ORG --visibility all`,
 which requires `admin:org` scope):
 
-`GCP_WIF_PROVIDER`, `GCP_SERVICE_ACCOUNT`, `GOOGLE_CLOUD_PROJECT`,
 `INFISICAL_PROJECT_ID`, `INFISICAL_IDENTITY_ID` — same values as the
-repository-level ones documented above. (`GOOGLE_CLOUD_LOCATION` defaults to
+repository-level ones documented above. With `AI_GW_API_TOKEN` in that
+Infisical project, that is all the model route needs. For the direct Vertex
+route also set `GCP_WIF_PROVIDER`, `GCP_SERVICE_ACCOUNT`, `GOOGLE_CLOUD_PROJECT`. (`GOOGLE_CLOUD_LOCATION` defaults to
 `global` and can be omitted.) Optional: `GEMINI_REVIEW_MODEL` (`auto` discovers
 the highest Pro preview, else a stable Pro; set an explicit id to pin) and
 `REVIEWER_APP_ID`.
@@ -784,6 +899,7 @@ merge wave.
 | `GOOGLE_CLOUD_PROJECT is required` | Vertex backend without a project set | Set the variable, or use `GEMINI_BACKEND=generativelanguage` |
 | `No available model meets the floor` | Your key lacks access to strong models | Check your tier; the failure is intentional |
 | Reviewer's write probe **succeeds** | Token over-scoped | Set Contents to Read-only and re-probe |
+| Code gate shows ⏭️ skipped after a title or description fix | An earlier gate failed, and editing a PR fires no review event | `gh workflow run ai-review.yml -f pr=<number>` (Part 7, "When a gate fails") |
 
 ---
 

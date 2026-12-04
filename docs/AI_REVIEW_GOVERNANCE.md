@@ -45,6 +45,16 @@ See `docs/MACHINE_IDENTITY.md` for provisioning.
 Reviews run in sequence. A failed gate stops the review; later gates are
 skipped, not merely failed.
 
+**Override mode** is the one exception: an allowlisted human
+(`NOEMI_REVIEW_OVERRIDE_ACTORS`) can override a failed premise, framing, or
+code gate for one head SHA with a PR comment, and the later gates then run. The
+overridden gate is reported as OVERRIDDEN with its original findings, never as
+a pass. A compliance override is recorded only. Overrides happen only at the
+owner's direction, relayed through the Dep 12 PR Watch Bot; the coding bot
+never overrides its own work. Each accepted override is snapshotted as
+evidence on a draft calibration PR per rule ID, which a human reviews and
+merges. See `docs/AI_REVIEW_OVERRIDE.md`.
+
 | Gate | 4D dimension | Question |
 |---|---|---|
 | 1. Premise | Delegation | Should this change exist at all? |
@@ -67,6 +77,46 @@ reads as endorsed even when the reviewer never asked whether it was needed.
 "This should not be merged at all" is the most consequential and most subjective
 verdict available. It is never auto-actioned, in any phase. The reviewer
 recommends; a human decides.
+
+### When the human agrees the change should not exist
+
+Decision [2026-10-24-0001]. Use this when a person has read the premise finding
+and agrees the change should not be in the tree. Disagreeing is a different
+path: say so, and re-approve or ask for a different change.
+
+1. Post one comment. The reviewer's comment stays. The human comment is the one
+   the contributor should answer. It has three parts:
+   - One specific thing the contribution did well, taken from the diff.
+   - Why this repository is not taking the change. Personas and skills here are
+     ones another organization could run for a problem the fleet already has.
+   - What a welcome next contribution is, when the submission was a good-faith
+     mismatch: a change to an agent or skill already in the tree, or a new one
+     whose inputs and outputs do not depend on a private script or a single
+     machine. Open it from `develop` on a branch named `<type>/<area>-<slice>`.
+     On a fork, a maintainer adds the `ai-review` label.
+2. Close the pull request. Leave the contributor's branch in place.
+3. Do not push commits onto the contributor's fork.
+4. Do not dispatch the reviewer's remediation prompt, and do not ask for a
+   larger version of the same idea in this pull request. That prompt assumes a
+   defect to fix. Agreeing with the premise means the change should not exist.
+
+When the finding is that the change is unsafe, or outside the repository's
+purpose in a way a rewrite would not cure, close it with a polite comment that
+names the boundary. Do not invite a rewritten version of that same change.
+
+Copy this shape and fill the brackets from the diff:
+
+```
+Thank you for sending this. <one specific thing the diff did well>.
+
+We are closing it without merging. <why this change does not belong in the shared library>.
+
+You are welcome to contribute again. A useful next pull request <changes an agent or skill already here, or adds one another organization could run>. Open it from `develop` on a branch named `<type>/<area>-<slice>`. On a fork, a maintainer adds the `ai-review` label.
+```
+
+Pull request 622 was the first use: a persona whose only job was to run one
+private local script. The comment named the care in the file, said why a shared
+library does not take that script, and invited a different contribution.
 
 ## Severity rubric
 
@@ -96,6 +146,7 @@ The reviewer halts and escalates to human review when a diff touches:
 - `docs/MACHINE_IDENTITY.md` (the identity register)
 - this document
 - `scripts/review-pr.js` and `scripts/calibration-watch.js`
+- `scripts/model-config.js` and `scripts/model-chat.js` (the model route and the chat call every gate uses)
 - `agents/coding/sentinel/core.md` and `agents/coding/sentinel/compliance.md`
 - `agents/engineering/pr-reviewer.md`
 
@@ -118,10 +169,18 @@ pin; `auto` or an empty value discovers. A pin that is missing from the
 catalogue, or that is not a usable Gemini text model, halts rather than
 silently reviewing on a different model.
 
-**This does not change the `models/gemini-3.8-flash` pin in `CLAUDE.md`.** That
-pin governs reference workflows, lab examples, and smoke tests, where
-determinism and predictable cost are the point. Review has the opposite
-objective and therefore its own policy.
+With a NewPush AI gateway key (`AI_GW_API_TOKEN`, Decision [2026-10-22-0001])
+there is no discovery. The review pin is `GEMINI_REVIEW_MODEL` with the
+`google/` prefix added when missing, and `auto` or empty means
+`google/gemini-3.1-pro-preview`. An explicit pin that is not in the key's
+model list halts. The default pin missing, or a gateway error during a gate,
+fails the run; it is never a halt, because a halt passes the required check. The
+floor and preview flags apply only to Vertex discovery.
+
+**Flash labs do not pin a dated SKU.** Reference workflows use
+`models/gemini-flash-latest` or `resolveFlash()` in
+`scripts/resolve-gemini-model.js`. Review has the opposite objective: it
+refuses Flash and discovers a Pro model, so it keeps its own policy.
 
 Ranking is tier first (`pro` > `flash` > `flash-lite`), then generation, then a
 bonus for reasoning/thinking variants.
@@ -313,6 +372,45 @@ but is safe because:
 - Concurrency group includes `github.event_name` so fork-notice cannot cancel
   the privileged advisory on the same PR number
 
+### GitHub default block of `pull_request_target`
+
+GitHub's default Actions event policy blocks `pull_request_target` in public
+repositories that do not already have an applicable event policy
+([changelog](https://github.blog/changelog/2026-11-02-pull_request_target-blocked-by-default-december-2/),
+[docs](https://docs.github.com/en/actions/reference/security/securely-using-pull_request_target#default-policy-for-pull_request_target)).
+Private and internal repositories are unaffected. The default runs in
+**evaluate** mode until **2 December 2026**, then becomes a hard block.
+Scheduled brownouts (16:00–18:00 UTC on 9 November 2026 and 16 November 2026)
+already fail those runs with `startup_failure`, an annotation, and **no jobs**
+— so the required "AI Review (advisory)" check never appears.
+
+This workflow still needs `pull_request_target`. Fork `pull_request` withholds
+repository and organization secrets and variables, so the privileged advisory
+cannot run on that event. The workflow follows GitHub's hardening guidance:
+it never checks out, builds, or runs pull-request head code; it checks out
+`project-noemi/agents` at a pinned ref and consumes the diff as API data.
+
+A repository administrator must allow `pull_request_target` for **this file
+only** (Decision [2026-11-09-0001]):
+
+1. **Script (preferred):** `bash scripts/setup-ai-review-event-policy.sh`
+   (optional `REPO=owner/repo`; `--dry-run` prints the payload). Requires
+   repository admin. The `noemi-agent` token cannot apply it.
+2. **UI:** Settings → Actions → Policies → New policy. Name
+   `Allow pull_request_target on AI Review`. Enforcement **Active**. Target
+   workflow `.github/workflows/ai-review.yml`. Allowed events:
+   `pull_request`, `pull_request_target`, `workflow_dispatch`,
+   `workflow_call` (every event this workflow listens for; an allowlist of
+   only `pull_request_target` would block the others).
+
+Do not allow `pull_request_target` on `~ALL` workflows. Fleet copies of
+`templates/ci/ai-review-caller.yml` use the same path after deploy and need
+the same policy on each public repository.
+
+A blocked run does not retry when the brownout ends or when the policy is
+applied. Remove and re-add the `ai-review` label (or close/reopen, or
+`workflow_dispatch`) so `pull_request_target` fires again.
+
 ### Dismissal of approvals on blocking findings
 
 When the privileged advisory review finds **blocking findings** (critical or high
@@ -324,8 +422,10 @@ severity), the workflow **dismisses all existing approving reviews** on that PR:
    found N blocking finding(s) after this approval. Review advisory comment by
    @noemi-reviewer-bot and re-approve when findings are addressed or accepted."
 4. PR becomes non-mergeable (branch protection requires approval on `develop`)
-5. Maintainer reads advisory findings, then either:
-   - Requests changes from contributor, or
+5. Maintainer reads advisory findings, then:
+   - If the failed gate is premise and the maintainer agrees, follows
+     [When the human agrees the change should not exist](#when-the-human-agrees-the-change-should-not-exist).
+   - Otherwise, requests changes from the contributor, or
    - Re-approves after determining findings are addressed or acceptable
 
 **Why dismiss approvals?** Phase 1 is advisory-only — the "AI Review (advisory)"
@@ -385,6 +485,17 @@ is also re-approval after changes.
      label already present on `synchronize`/`reopened`
    - **Severity:** Prevented by GitHub's permission model
 
+**4. Missing Actions event policy on a public repository:**
+   - **Risk:** GitHub's default public-repo policy blocks `pull_request_target`.
+     During brownouts and after 2 December 2026 the privileged advisory never
+     starts (`startup_failure`, empty jobs), even when a maintainer added
+     `ai-review`.
+   - **Mitigation:** Allowlist only `.github/workflows/ai-review.yml` via
+     `scripts/setup-ai-review-event-policy.sh` or Settings → Actions →
+     Policies (Decision [2026-11-09-0001]). Relabel after a blocked run.
+   - **Severity:** High until the policy exists on each public consumer —
+     the required check never runs
+
 ## Audit
 
 Every review records:
@@ -426,6 +537,7 @@ findings posted by `noemi-reviewer`. No static credential is stored in GitHub.
 | Phase 2 (reviewer approvals) | ❌ not authorized | override-rate evidence from phase 1 |
 | Admin Override Watch | ✅ daily 05:30 UTC; detectors pinned to the real 2026-08-14 incidents | humans attesting findings |
 | `Cross-Model PR Review` required-to-complete on `develop` | ⚠️ in `setup-branch-protection.sh`, apply pending | admin runs the script |
+| Actions event policy allowlisting `pull_request_target` on `.github/workflows/ai-review.yml` | ⚠️ script ready, apply pending | repository admin runs `scripts/setup-ai-review-event-policy.sh` |
 | Multi-repo deployment | ✅ done 2026-08-16 — reviewer live on 32/39 fleet repos (3 pending develop→main promotion, 4 exempt) | — |
 
 ### Calibration: the evidence phase 2 requires

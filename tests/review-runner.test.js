@@ -5,6 +5,8 @@ const path = require('path');
 
 const {
     detectCarveOut,
+    limitDiffForPrompt,
+    MAX_DIFF_FILE_CHARS,
     validateFindings,
     gateVerdict,
     recommend,
@@ -29,6 +31,17 @@ const {
 // model returns. The model is untrusted input; anything the review's integrity
 // depends on is enforced in code, and that is what is covered here.
 
+test('limitDiffForPrompt keeps a small file and omits an oversized one', () => {
+    const small = 'diff --git a/README.md b/README.md\n+hello\n';
+    const huge = `diff --git a/services/noemi-knowledge-mcp/src/corpus.generated.json b/services/noemi-knowledge-mcp/src/corpus.generated.json\n${'x'.repeat(MAX_DIFF_FILE_CHARS)}\n`;
+    const out = limitDiffForPrompt(`${small}${huge}`);
+    assert.match(out, /\+hello/);
+    assert.match(out, /Omitted from the model prompt/);
+    assert.match(out, /corpus\.generated\.json/);
+    assert.equal(out.includes('x'.repeat(80)), false);
+    assert.equal(limitDiffForPrompt(''), '');
+});
+
 test('carve-out: governance-critical paths are detected', () => {
     const files = ['README.md', '.github/CODEOWNERS', 'scripts/foo.js'];
     assert.deepEqual(detectCarveOut(files), ['.github/CODEOWNERS']);
@@ -46,6 +59,10 @@ test('carve-out: merge gate, governance docs, and review behavior are covered', 
         'agents/coding/sentinel/core.md',
         'agents/coding/sentinel/compliance.md',
         'agents/engineering/pr-reviewer.md',
+        'scripts/review-override.js',
+        'scripts/override-calibration.js',
+        '.github/workflows/override-calibration.yml',
+        'docs/AI_REVIEW_OVERRIDE.md',
     ]) {
         assert.deepEqual(detectCarveOut([f]), [f], `${f} must be carved out`);
     }
@@ -329,32 +346,34 @@ test('comment: a compliance-only failure says the merge needs no calibration ent
 
 // --- model resolution ------------------------------------------------------
 
-test('selection: newest stable generation wins, per the owner rule', () => {
-    // Real published names. Every 3.x Pro is preview-only, so a tier-dominant
-    // rule would select gemini-2.5-pro — a full generation behind.
+test('selection: newest stable generation wins, and retiring Flash SKUs are skipped', () => {
+    // 2.5 is already retired. 3.6 Flash retires 2026-11-19 and 3.7 Flash
+    // retires 2027-01-28, so discovery must not select them while they are
+    // still listed. 3.8 is the newest servable stable Flash in this catalogue.
     const live = [
         'gemini-2.5-pro', 'gemini-2.5-flash', 'gemini-3.5-flash',
-        'gemini-3.6-flash', 'gemini-3.1-pro-preview',
+        'gemini-3.6-flash', 'gemini-3.7-flash', 'gemini-3.8-flash',
+        'gemini-3.1-pro-preview',
     ].map((n) => `publishers/google/models/${n}`);
     const { chosen, tradeoff } = selectModel(live, { floor: 'flash' });
-    assert.equal(chosen.name, 'gemini-3.6-flash');
+    assert.equal(chosen.name, 'gemini-3.8-flash');
     assert.equal(tradeoff, null, 'no trade-off when the toggle is off');
 });
 
 test('selection: Pro is elevated when a stable Pro exists in the newest generation', () => {
-    const live = ['gemini-3.6-flash', 'gemini-3.6-pro', 'gemini-2.5-pro']
+    const live = ['gemini-3.5-flash', 'gemini-3.5-pro', 'gemini-3.4-pro']
         .map((n) => `publishers/google/models/${n}`);
     const { chosen } = selectModel(live, { floor: 'flash' });
-    assert.equal(chosen.name, 'gemini-3.6-pro', 'tier orders within a generation');
+    assert.equal(chosen.name, 'gemini-3.5-pro', 'tier orders within a generation');
 });
 
 test('selection: prefer_pro_tier falls back to an older stable Pro and reports the cost', () => {
-    const live = ['gemini-3.8-flash', 'gemini-2.5-pro']
+    const live = ['gemini-3.8-flash', 'gemini-3.5-pro']
         .map((n) => `publishers/google/models/${n}`);
     const { chosen, tradeoff } = selectModel(live, { floor: 'flash', preferPro: true });
-    assert.equal(chosen.name, 'gemini-2.5-pro');
-    // Decision [2026-10-06-0001]: generation now uses numeric major.minor (2.5 -> 2.05, 3.8 -> 3.08)
-    assert.match(tradeoff, /prefer_pro_tier selected gemini-2\.5-pro \(gen 2\.05\)/);
+    assert.equal(chosen.name, 'gemini-3.5-pro');
+    // Decision [2026-10-06-0001]: generation now uses numeric major.minor (3.5 -> 3.05, 3.8 -> 3.08)
+    assert.match(tradeoff, /prefer_pro_tier selected gemini-3\.5-pro \(gen 3\.05\)/);
     assert.match(tradeoff, /gemini-3\.8-flash \(gen 3\.08\)/);
 });
 
@@ -405,19 +424,26 @@ test('selection: prefer_preview_pro beats a newer stable Pro', () => {
 });
 
 test('selection: prefer_preview_pro falls back to stable Pro when none are preview', () => {
-    const live = ['gemini-2.5-pro', 'gemini-3.6-flash']
+    const live = ['gemini-3.5-pro', 'gemini-3.8-flash']
         .map((n) => `publishers/google/models/${n}`);
     const { chosen, tradeoff } = selectModel(live, { floor: 'pro', preferPreviewPro: true });
-    assert.equal(chosen.name, 'gemini-2.5-pro');
+    assert.equal(chosen.name, 'gemini-3.5-pro');
     assert.match(tradeoff, /no Pro preview/);
-    assert.match(tradeoff, /gemini-2\.5-pro/);
+    assert.match(tradeoff, /gemini-3\.5-pro/);
+});
+
+test('selection: prefer_preview_pro does not select a retired stable Pro', () => {
+    const live = ['gemini-2.5-pro', 'gemini-3.6-flash']
+        .map((n) => `publishers/google/models/${n}`);
+    const { chosen } = selectModel(live, { floor: 'pro', preferPreviewPro: true });
+    assert.equal(chosen, null);
 });
 
 test('selection: prefer_preview_pro does not treat a Flash preview as a Pro preview', () => {
-    const live = ['gemini-3.8-flash-preview', 'gemini-2.5-pro']
+    const live = ['gemini-3.8-flash-preview', 'gemini-3.5-pro']
         .map((n) => `publishers/google/models/${n}`);
     const { chosen } = selectModel(live, { floor: 'pro', preferPreviewPro: true });
-    assert.equal(chosen.name, 'gemini-2.5-pro');
+    assert.equal(chosen.name, 'gemini-3.5-pro');
 });
 
 test('selection: prefer_pro_tier plus previews reaches the newest Pro', () => {
@@ -428,12 +454,41 @@ test('selection: prefer_pro_tier plus previews reaches the newest Pro', () => {
 });
 
 test('selection: previews stay excluded unless explicitly allowed', () => {
-    const live = ['gemini-9.9-pro-preview', 'gemini-2.5-pro']
+    const live = ['gemini-9.9-pro-preview', 'gemini-3.5-pro']
         .map((n) => `publishers/google/models/${n}`);
-    assert.equal(selectModel(live, { floor: 'flash' }).chosen.name, 'gemini-2.5-pro');
+    assert.equal(selectModel(live, { floor: 'flash' }).chosen.name, 'gemini-3.5-pro');
     assert.equal(
         selectModel(live, { floor: 'flash', allowPreview: true }).chosen.name,
         'gemini-9.9-pro-preview',
+    );
+});
+
+test('model config refuses a retired Gemini pin on both routes', () => {
+    const { loadModelConfig } = require('../scripts/model-config.js');
+    assert.throws(
+        () => loadModelConfig({ AI_GW_API_TOKEN: 'gw-test', GEMINI_REVIEW_MODEL: 'gemini-3.6-flash' }),
+        /gemini-3\.6-flash/,
+    );
+    assert.throws(
+        () => loadModelConfig({ GEMINI_CRITIC_MODEL: 'models/gemini-3.7-flash' }),
+        /gemini-3\.7-flash/,
+    );
+    const config = loadModelConfig({ AI_GW_API_TOKEN: 'gw-test' });
+    assert.equal(config.stages.review.model, 'google/gemini-3.1-pro-preview');
+});
+
+test('pin: a retired Gemini id fails closed even when still listed', () => {
+    assert.throws(
+        () => resolvePinnedModel('gemini-3.6-flash', ['publishers/google/models/gemini-3.6-flash']),
+        /HTTP 404/,
+    );
+    assert.throws(
+        () => resolvePinnedModel('models/gemini-3.7-flash', ['models/gemini-3.7-flash']),
+        /gemini-3\.7-flash/,
+    );
+    assert.throws(
+        () => resolvePinnedModel('gemini-2.5-flash', ['models/gemini-2.5-flash']),
+        /gemini-2\.5-flash/,
     );
 });
 
@@ -521,19 +576,33 @@ test('resolveFlash: prefers stable over preview', () => {
     assert.equal(result.model, 'models/gemini-3.8-flash');
 });
 
-test('resolveFlash: falls back to pinned baseline when no flash in catalogue', () => {
+test('resolveFlash: falls back to the stable alias when no servable flash is listed', () => {
+    const { resolveFlash, FLASH_ALIAS_ID } = require('../scripts/resolve-gemini-model.js');
+    const catalogue = ['models/gemini-3.1-pro', 'models/gemini-3.6-flash', 'models/gemini-3.7-flash'];
+    const result = resolveFlash(catalogue);
+    assert.equal(result.model, FLASH_ALIAS_ID);
+    assert.equal(result.model, 'models/gemini-flash-latest');
+    assert.ok(result.fallback, 'fallback reason must be present');
+    assert.match(result.fallback, /no servable flash models/);
+});
+
+test('resolveFlash: skips retiring Flash SKUs and keeps a newer stable Flash', () => {
     const { resolveFlash } = require('../scripts/resolve-gemini-model.js');
-    const catalogue = ['models/gemini-3.1-pro', 'models/gemini-2.5-pro'];
+    const catalogue = [
+        'models/gemini-3.6-flash',
+        'models/gemini-3.7-flash',
+        'models/gemini-3.5-flash',
+        'models/gemini-3.8-flash',
+    ];
     const result = resolveFlash(catalogue);
     assert.equal(result.model, 'models/gemini-3.8-flash');
-    assert.ok(result.fallback, 'fallback reason must be present');
-    assert.match(result.fallback, /no flash models/);
+    assert.equal(result.fallback, undefined);
 });
 
 test('selection: an image model never wins even when it is the newest Pro', () => {
-    const live = ['gemini-3-pro-image', 'gemini-2.5-flash']
+    const live = ['gemini-3-pro-image', 'gemini-3.5-flash']
         .map((n) => `publishers/google/models/${n}`);
-    assert.equal(selectModel(live, { floor: 'flash' }).chosen.name, 'gemini-2.5-flash');
+    assert.equal(selectModel(live, { floor: 'flash' }).chosen.name, 'gemini-3.5-flash');
 });
 
 test('model ranking: non-Gemini models are ignored', () => {
@@ -795,6 +864,16 @@ test('fleet caller: pull_request_target is label-gated, not unconstrained', () =
     assert.match(yml, /contains\(github\.event\.pull_request\.labels\.\*\.name, 'ai-review'\)/);
 });
 
+test('fleet caller: a PR can be re-reviewed by hand after a description fix', () => {
+    const yml = fs.readFileSync(path.join(__dirname, '..', 'templates/ci/ai-review-caller.yml'), 'utf8');
+    const dispatch = yml.slice(yml.indexOf('\n  workflow_dispatch:'), yml.indexOf('\njobs:'));
+    assert.match(dispatch, /inputs:\n\s+pr:\n[\s\S]*required: true/, 'workflow_dispatch takes a required pr input');
+    // The job gate must let the dispatch through, or the trigger exists and never reviews.
+    assert.match(yml, /\|\|\n\s+github\.event_name == 'workflow_dispatch'\n/);
+    // The number reaches the reusable reviewer; empty on PR events, where it uses the event's own number.
+    assert.match(yml, /with:\n(?:\s+#.*\n)*\s+pr: \$\{\{ github\.event\.inputs\.pr \}\}/);
+});
+
 test('retry predicate: classification is structural, never message-derived', () => {
     const { isTransientGitHubError } = require('../scripts/review-pr.js');
     const withStatus = (status) => Object.assign(new Error(`GitHub GET /x → ${status} {}`), { status });
@@ -1009,4 +1088,426 @@ test('callGemini: HTTP 503 is retried; a later JSON body is parsed', async () =>
         if (prev === undefined) delete process.env.GEMINI_RETRY_BASE_MS;
         else process.env.GEMINI_RETRY_BASE_MS = prev;
     }
+});
+// --- gateway route (Decision [2026-10-22-0001]) ----------------------------
+
+test('review route: gateway key reads no Google credential; no key falls back to ADC', async () => {
+    const {
+        resolveReviewRoute, reviewAuthLabel, reviewBackendLabel,
+    } = require('../scripts/review-pr.js');
+    let tokenCalls = 0;
+    const tokenImpl = async () => { tokenCalls += 1; return 'ya29'; };
+    const gw = await resolveReviewRoute({ env: { AI_GW_API_TOKEN: 'gw-test', GCP_ACCESS_TOKEN: 'ya29' }, tokenImpl });
+    assert.equal(gw.mode, 'gateway');
+    assert.equal(gw.token, null);
+    assert.equal(tokenCalls, 0);
+    assert.equal(gw.config.stages.review.model, 'google/gemini-3.1-pro-preview');
+    assert.equal(reviewBackendLabel(gw), 'gateway');
+    assert.equal(reviewAuthLabel(gw), 'AI_GW_API_TOKEN');
+
+    const dry = await resolveReviewRoute({ env: { AI_GW_API_TOKEN: 'gw-test' }, dryRun: true, tokenImpl });
+    assert.equal(dry.mode, 'dry-run');
+    assert.equal(reviewBackendLabel(dry), 'dry-run');
+
+    await withEnv({ GEMINI_BACKEND: 'generativelanguage' }, async () => {
+        const native = await resolveReviewRoute({ env: {}, tokenImpl });
+        assert.equal(native.mode, 'native');
+        assert.equal(native.token, 'ya29');
+        assert.equal(tokenCalls, 1);
+    });
+});
+
+test('review gateway: workflow default GEMINI_REVIEW_MODEL=auto takes the gateway pin', () => {
+    const { loadModelConfig } = require('../scripts/model-config.js');
+    const config = loadModelConfig({ AI_GW_API_TOKEN: 'gw', GEMINI_REVIEW_MODEL: 'auto' });
+    assert.equal(config.stages.review.model, 'google/gemini-3.1-pro-preview');
+});
+
+test('review gateway: a pin missing from the key model list is null (main halts)', async () => {
+    const { confirmGatewayPin } = require('../scripts/review-pr.js');
+    const { loadModelConfig } = require('../scripts/model-config.js');
+    const config = loadModelConfig({ AI_GW_API_TOKEN: 'gw-test' });
+    const listing = (ids) => async (url) => {
+        assert.equal(url, 'https://ai-gw.newpush.com/v1/models');
+        return { ok: true, status: 200, json: async () => ({ data: ids.map((id) => ({ id })) }) };
+    };
+    assert.equal(
+        await confirmGatewayPin(config, listing(['google/gemini-3.1-pro-preview', 'xai/grok-4.6'])),
+        'google/gemini-3.1-pro-preview',
+    );
+    assert.equal(await confirmGatewayPin(config, listing(['google/gemini-3.8-flash'])), null);
+    assert.equal(
+        await confirmGatewayPin(config, listing(['google/*'])),
+        'google/gemini-3.1-pro-preview',
+        'a provider wildcard route serves the pin',
+    );
+});
+
+test('review gateway: --model sets the pin; only an explicit pin may halt', () => {
+    const { gatewayReviewPin } = require('../scripts/review-pr.js');
+    const { loadModelConfig } = require('../scripts/model-config.js');
+    const config = loadModelConfig({ AI_GW_API_TOKEN: 'gw' });
+    assert.deepEqual(gatewayReviewPin(config, 'gemini-x-pro'), { model: 'google/gemini-x-pro', explicit: true });
+    assert.deepEqual(gatewayReviewPin(config, 'auto'), { model: 'google/gemini-3.1-pro-preview', explicit: false });
+    assert.deepEqual(gatewayReviewPin(config, ''), { model: 'google/gemini-3.1-pro-preview', explicit: false });
+    const pinned = loadModelConfig({ AI_GW_API_TOKEN: 'gw', GEMINI_REVIEW_MODEL: 'gemini-y' });
+    assert.deepEqual(gatewayReviewPin(pinned, ''), { model: 'google/gemini-y', explicit: true });
+});
+
+test('review gateway: an unparseable gate reply is not retried, as on Vertex', async () => {
+    const { callGatewayGate } = require('../scripts/review-pr.js');
+    const prev = process.env.GEMINI_RETRY_BASE_MS;
+    process.env.GEMINI_RETRY_BASE_MS = '1';
+    let calls = 0;
+    try {
+        await assert.rejects(
+            () => callGatewayGate('google/x', 'p', { openaiBase: 'https://ai-gw.newpush.com/v1', apiKey: 'gw-test' }, async () => {
+                calls += 1;
+                return { ok: true, status: 200, json: async () => ({ choices: [{ finish_reason: 'length', message: { content: 'I think' } }] }) };
+            }),
+            (err) => err.code === 'unparseable-json',
+        );
+        assert.equal(calls, 1);
+    } finally {
+        if (prev === undefined) delete process.env.GEMINI_RETRY_BASE_MS;
+        else process.env.GEMINI_RETRY_BASE_MS = prev;
+    }
+});
+
+test('review gateway: a gate reply renders the same comment shape as Vertex', async () => {
+    const { callGatewayGate, validateFindings, gateVerdict } = require('../scripts/review-pr.js');
+    const { loadModelConfig } = require('../scripts/model-config.js');
+    const config = loadModelConfig({ AI_GW_API_TOKEN: 'gw-test' });
+    const seen = [];
+    const fetchImpl = async (url, opts) => {
+        seen.push({ url, body: JSON.parse(opts.body) });
+        return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+                choices: [{
+                    finish_reason: 'stop',
+                    message: {
+                        content: '{"findings":[{"severity":"high","file":"a.js","line":3,"claim":"unchecked input","evidence":"e"}],"rationale":"r"}',
+                        reasoning_content: '{"findings":[]}',
+                    },
+                }],
+            }),
+        };
+    };
+    const reply = await callGatewayGate('google/gemini-3.1-pro-preview', 'gate prompt', config.gateway, fetchImpl);
+    assert.equal(seen[0].url, 'https://ai-gw.newpush.com/v1/chat/completions');
+    assert.equal(seen[0].body.model, 'google/gemini-3.1-pro-preview');
+    assert.deepEqual(seen[0].body.response_format, { type: 'json_object' });
+    const findings = validateFindings(reply.findings, 'code');
+    const comment = renderComment({
+        model: 'google/gemini-3.1-pro-preview', reviewed_at: 'now', pr: 'o/r#1',
+        gates: { premise: { verdict: 'pass' }, framing: { verdict: 'pass' }, code: { verdict: gateVerdict(findings).verdict }, compliance: { verdict: 'skipped' } },
+        findings, recommendation: 'request-changes', remediation_prompt: null,
+    });
+    assert.match(comment, /google\/gemini-3\.1-pro-preview/);
+    assert.match(comment, /unchecked input/);
+});
+
+test('review gateway: 403 is not retried; 503 is', async () => {
+    const { callGatewayGate } = require('../scripts/review-pr.js');
+    const gateway = { openaiBase: 'https://ai-gw.newpush.com/v1', apiKey: 'gw-test' };
+    const prev = process.env.GEMINI_RETRY_BASE_MS;
+    process.env.GEMINI_RETRY_BASE_MS = '1';
+    try {
+        let calls = 0;
+        await assert.rejects(
+            () => callGatewayGate('google/x', 'p', gateway, async () => {
+                calls += 1;
+                return { ok: false, status: 403, text: async () => '{"error":{"type":"team_model_access_denied"}}' };
+            }),
+            (err) => err.code === 'budget-or-forbidden',
+        );
+        assert.equal(calls, 1);
+        calls = 0;
+        const out = await callGatewayGate('google/x', 'p', gateway, async () => {
+            calls += 1;
+            if (calls === 1) return { ok: false, status: 503, text: async () => 'busy' };
+            return { ok: true, status: 200, json: async () => ({ choices: [{ message: { content: '{"findings":[],"rationale":"ok"}' } }] }) };
+        });
+        assert.deepEqual(out, { findings: [], rationale: 'ok' });
+        assert.equal(calls, 2);
+    } finally {
+        if (prev === undefined) delete process.env.GEMINI_RETRY_BASE_MS;
+        else process.env.GEMINI_RETRY_BASE_MS = prev;
+    }
+});
+
+test('normalizeGateReply: an array reply keeps every element\'s findings', () => {
+    const { normalizeGateReply } = require('../scripts/review-pr.js');
+    const object = { findings: [], rationale: 'ok' };
+    assert.equal(normalizeGateReply(object), object);
+    assert.deepEqual(normalizeGateReply([object]), { findings: [], rationale: 'ok' });
+    const split = normalizeGateReply([
+        { findings: [], rationale: 'premise holds' },
+        { findings: [{ severity: 'high', claim: 'second element' }], rationale: 'but this' },
+    ]);
+    assert.deepEqual(split.findings, [{ severity: 'high', claim: 'second element' }]);
+    assert.equal(split.rationale, 'premise holds\n\nbut this');
+    assert.equal(gateVerdict(validateFindings(split.findings, 'code')).verdict, 'fail');
+});
+
+test('normalizeGateReply: anything but an object or an array of objects is refused', () => {
+    const { normalizeGateReply } = require('../scripts/review-pr.js');
+    for (const bad of [null, [], ['text'], [{ findings: [] }, 'text'], [{ findings: 'none' }], 'x', 3]) {
+        assert.equal(normalizeGateReply(bad), null, JSON.stringify(bad));
+    }
+});
+
+test('review gateway: a gate reply wrapped in an array is reviewed, not refused', async () => {
+    const { callGatewayGate } = require('../scripts/review-pr.js');
+    const gateway = { openaiBase: 'https://ai-gw.newpush.com/v1', apiKey: 'gw-test' };
+    // The shape Gemini 3.1 Pro returned on newpush/identity#1 (2026-10-25).
+    const content = '[ { "findings": [], "rationale": "docs only" }, '
+        + '{ "findings": [{"severity":"medium","file":"README.md","line":2,"claim":"c","evidence":"e"}], "rationale": "nit" } ]';
+    const reply = await callGatewayGate('google/x', 'p', gateway, async () => ({
+        ok: true, status: 200, json: async () => ({ choices: [{ finish_reason: 'stop', message: { content } }] }),
+    }));
+    assert.equal(reply.findings.length, 1);
+    assert.equal(reply.findings[0].file, 'README.md');
+});
+
+test('review gateway: an array that is not gate objects is still unparseable', async () => {
+    const { callGatewayGate } = require('../scripts/review-pr.js');
+    const gateway = { openaiBase: 'https://ai-gw.newpush.com/v1', apiKey: 'gw-test' };
+    await assert.rejects(
+        () => callGatewayGate('google/x', 'p', gateway, async () => ({
+            ok: true, status: 200, json: async () => ({ choices: [{ finish_reason: 'stop', message: { content: '["looks fine"]' } }] }),
+        })),
+        (err) => err.code === 'unparseable-json',
+    );
+});
+
+test('callGemini: an array reply keeps its findings instead of passing in silence', async () => {
+    const { callGemini } = require('../scripts/review-pr.js');
+    const cfg = { backend: 'generativelanguage', project: '', location: 'global' };
+    const vertexReply = (text) => async () => ({
+        ok: true, status: 200, json: async () => ({ candidates: [{ content: { parts: [{ text }] } }] }),
+    });
+    const reply = await callGemini('models/x', 'p', 'tok', cfg, vertexReply(
+        '[{"findings":[{"severity":"critical","claim":"secret in diff"}],"rationale":"r"}]',
+    ));
+    assert.equal(gateVerdict(validateFindings(reply.findings, 'code')).verdict, 'fail');
+    await assert.rejects(
+        () => callGemini('models/x', 'p', 'tok', cfg, vertexReply('[1, 2]')),
+        /unparseable JSON/,
+    );
+});
+
+test('carve-out: the model route and chat client are governance files', () => {
+    assert.deepEqual(detectCarveOut(['scripts/model-config.js', 'scripts/model-chat.js']), [
+        'scripts/model-config.js', 'scripts/model-chat.js',
+    ]);
+});
+
+test('workflow: model route — only Infisical is required; WIF runs on the vertex route only', () => {
+    const yml = fs.readFileSync(path.join(__dirname, '..', '.github/workflows/ai-review.yml'), 'utf8');
+    const advisory = yml.slice(yml.indexOf('\n  advisory:'));
+    // A gateway-only organization has no GCP variables: they are not "missing".
+    const configStep = advisory.slice(advisory.indexOf('Check reviewer configuration'), advisory.indexOf('Install Infisical CLI'));
+    assert.doesNotMatch(configStep, /missing\+=\(GCP_/);
+    const fork = yml.slice(yml.indexOf('\n  fork-notice:'), yml.indexOf('\n  advisory:'));
+    assert.doesNotMatch(fork, /missing\+=\(GCP_/);
+    // The route is decided after Infisical login and before any Google credential.
+    const order = ['Authenticate to Infisical via OIDC', 'Resolve model route', 'Authenticate to Google Cloud']
+        .map((name) => advisory.indexOf(name));
+    assert.ok(order.every((i) => i > -1) && order[0] < order[1] && order[1] < order[2], 'login → route → GCP');
+    assert.match(advisory, /id: gcpauth\n\s+if: steps\.route\.outputs\.route == 'vertex'/);
+    assert.match(advisory, /AI_REVIEW_ROUTE \|\| 'auto'/);
+    // Presence only: the gateway key is never read into the route step.
+    const route = advisory.slice(advisory.indexOf('Resolve model route'), advisory.indexOf('Authenticate to Google Cloud'));
+    assert.match(route, /bash -c '\[\[ -n "\$\{AI_GW_API_TOKEN:-\}\$\{AI_GW_API_KEY:-\}" \]\]'/);
+    assert.doesNotMatch(route, /secrets get AI_GW/);
+    // PR YAML + main's scripts: an older reviewer cannot use the gateway, so auto stays on vertex.
+    assert.match(route, /\[\[ -f scripts\/model-config\.js \]\]/);
+    assert.match(route, /\$gateway" == true && "\$supports" == true \]\]; then route=gateway/);
+    // Forcing vertex hides the gateway key from review-pr.js, which would otherwise prefer it.
+    assert.match(advisory, /strip=\(env -u AI_GW_API_TOKEN -u AI_GW_API_KEY\)/);
+    assert.match(advisory, /"\$\{strip\[@\]\}" node scripts\/review-pr\.js/);
+});
+
+test('workflow: credentials come from Infisical when configured, else from named Actions secrets', () => {
+    const yml = fs.readFileSync(path.join(__dirname, '..', '.github/workflows/ai-review.yml'), 'utf8');
+    const advisory = yml.slice(yml.indexOf('\n  advisory:'));
+    // Vault mode wins when both variables exist; one without the other is an error.
+    assert.match(advisory, /echo "mode=vault"/);
+    assert.match(advisory, /echo "mode=direct"/);
+    assert.match(advisory, /Half-configured vault/);
+    // Infisical runs only in vault mode.
+    assert.match(advisory, /name: Install Infisical CLI\n\s+if: steps\.config\.outputs\.mode == 'vault'/);
+    assert.match(advisory, /name: Authenticate to Infisical via OIDC\n\s+if: steps\.config\.outputs\.mode == 'vault'/);
+    // Direct mode: secrets declared for workflow_call, presence checked as a boolean.
+    assert.match(yml, /secrets:\n\s+AI_GW_API_TOKEN:\n[\s\S]*?required: false/);
+    assert.match(advisory, /DIRECT_GATEWAY: \$\{\{ secrets\.AI_GW_API_TOKEN != '' \}\}/);
+    // An in-repo branch runs the privileged job without Infisical variables; a fork does not.
+    assert.match(yml, /vars\.INFISICAL_PROJECT_ID != '' \|\| github\.event\.pull_request\.head\.repo\.full_name == github\.repository/);
+    // Without a reviewer App in direct mode, github-actions[bot] posts.
+    assert.match(advisory, /steps\.apptoken\.outputs\.token == '' && steps\.config\.outputs\.mode == 'direct' && github\.token/);
+    // Direct-mode values never stay in the environment of the vault branch.
+    assert.match(advisory, /unset DIRECT_GATEWAY_KEY FALLBACK_GH_TOKEN/);
+    const caller = fs.readFileSync(path.join(__dirname, '..', 'templates/ci/ai-review-caller.yml'), 'utf8');
+    assert.match(caller, /AI_GW_API_TOKEN: \$\{\{ secrets\.AI_GW_API_TOKEN \}\}/);
+    assert.match(caller, /REVIEWER_APP_PRIVATE_KEY: \$\{\{ secrets\.REVIEWER_APP_PRIVATE_KEY \}\}/);
+    assert.doesNotMatch(caller.replace(/#.*$/gm, ''), /secrets: inherit/);
+});
+
+// A POST is not retried by github-client on 5xx, so the runner itself makes
+// the fleet comment survive one 502 without ever posting it twice.
+test('postOnce: a 5xx whose comment landed is success; one that did not is retried; 4xx is not', async () => {
+    const { postOnce } = require('../scripts/review-pr.js');
+    const marker = '<!-- noemi-review-post:test -->';
+    const err = (status) => Object.assign(new Error(`GitHub POST → ${status}`), { status });
+    const noSleep = async () => {};
+
+    // Landed despite the 502: one POST, no duplicate.
+    let posts = 0;
+    const landed = await postOnce({
+        marker,
+        sleep: noSleep,
+        post: async () => { posts += 1; throw err(502); },
+        list: async () => [{ id: 1, body: 'older review' }, { id: 2, body: `review\n\n${marker}` }],
+    });
+    assert.equal(landed.id, 2);
+    assert.equal(posts, 1);
+
+    // Did not land: retried, and the second POST's result is returned.
+    posts = 0;
+    const retried = await postOnce({
+        marker,
+        sleep: noSleep,
+        post: async () => { posts += 1; if (posts === 1) throw new TypeError('fetch failed'); return { id: 3 }; },
+        list: async () => [{ id: 1, body: 'older review' }],
+    });
+    assert.deepEqual(retried, { id: 3 });
+    assert.equal(posts, 2);
+
+    // Never lands: at most 4 POSTs, then the error.
+    posts = 0;
+    await assert.rejects(() => postOnce({
+        marker, sleep: noSleep, post: async () => { posts += 1; throw err(503); }, list: async () => [],
+    }), (e) => e.status === 503);
+    assert.equal(posts, 4);
+
+    // A definite rejection, or a failed lookup, is not retried (no duplicate risk taken).
+    posts = 0;
+    await assert.rejects(() => postOnce({
+        marker, sleep: noSleep, post: async () => { posts += 1; throw err(422); }, list: async () => [],
+    }), (e) => e.status === 422);
+    await assert.rejects(() => postOnce({
+        marker, sleep: noSleep, post: async () => { posts += 1; throw err(502); }, list: async () => { throw err(502); },
+    }), (e) => e.status === 502);
+    assert.equal(posts, 2);
+});
+
+test('postPrComment: the posted body carries the marker the lookup searches for', async () => {
+    const { postPrComment } = require('../scripts/review-pr.js');
+    const realFetch = global.fetch;
+    const realBase = process.env.GITHUB_RETRY_BASE_MS;
+    process.env.GITHUB_RETRY_BASE_MS = '1';
+    const calls = [];
+    let postedBody = '';
+    global.fetch = async (url, opts) => {
+        calls.push({ url, method: opts.method });
+        if (opts.method === 'POST') {
+            postedBody = JSON.parse(opts.body).body;
+            return { ok: false, status: 502, headers: { get: () => null }, text: async () => 'bad gateway' };
+        }
+        return { ok: true, status: 200, headers: { get: () => null }, json: async () => [{ id: 9, body: postedBody }] };
+    };
+    try {
+        const out = await postPrComment('o/r', 5, 't', '### review');
+        assert.equal(out.id, 9);
+        assert.match(postedBody, /^### review\n\n<!-- noemi-review-post:[0-9a-f-]{36} -->$/);
+        assert.deepEqual(calls.map((c) => c.method), ['POST', 'GET']);
+        assert.match(calls[1].url, /\/repos\/o\/r\/issues\/5\/comments\?since=/);
+    } finally {
+        global.fetch = realFetch;
+        if (realBase === undefined) delete process.env.GITHUB_RETRY_BASE_MS;
+        else process.env.GITHUB_RETRY_BASE_MS = realBase;
+    }
+});
+
+test('gateway model resolution: an unpinned review takes the highest Pro preview the key serves', () => {
+    const { loadModelConfig, resolveGatewayModel } = require('../scripts/model-config.js');
+    const config = loadModelConfig({ AI_GW_API_TOKEN: 'gw' });
+    const ids = ['xai/grok-4.6', 'google/gemini-3.8-flash', 'google/gemini-3.1-pro-preview', 'google/gemini-3.12-pro-preview', 'google/gemini-4-argon'];
+    assert.deepEqual(resolveGatewayModel('review', config, ids), { model: 'google/gemini-3.12-pro-preview', source: 'resolved' });
+    assert.deepEqual(resolveGatewayModel('critic', config, ids), { model: 'google/gemini-3.12-pro-preview', source: 'resolved' });
+});
+
+test('gateway model resolution: no Pro preview takes the highest stable Pro; Flash never qualifies', () => {
+    const { loadModelConfig, resolveGatewayModel } = require('../scripts/model-config.js');
+    const config = loadModelConfig({ AI_GW_API_TOKEN: 'gw' });
+    assert.equal(resolveGatewayModel('review', config, ['google/gemini-3.1-pro', 'google/gemini-3.8-flash']).model, 'google/gemini-3.1-pro');
+    assert.deepEqual(
+        resolveGatewayModel('review', config, ['google/gemini-3.8-flash', 'google/gemini-flash-latest']),
+        { model: 'google/gemini-3.1-pro-preview', source: 'fallback' },
+    );
+});
+
+test('gateway model resolution: no list, a wildcard list, or retired ids fall back', () => {
+    const { loadModelConfig, resolveGatewayModel, GATEWAY_FALLBACKS } = require('../scripts/model-config.js');
+    const config = loadModelConfig({ AI_GW_API_TOKEN: 'gw' });
+    for (const ids of [null, [], ['google/*'], ['*'], ['google/gemini-2.5-pro']]) {
+        assert.deepEqual(resolveGatewayModel('review', config, ids), { model: GATEWAY_FALLBACKS.review, source: 'fallback' });
+    }
+});
+
+test('gateway model resolution: an env override is the model, and code/plan are not resolved here', () => {
+    const { loadModelConfig, resolveGatewayModel } = require('../scripts/model-config.js');
+    const pinned = loadModelConfig({ AI_GW_API_TOKEN: 'gw', GEMINI_REVIEW_MODEL: 'gemini-y-pro' });
+    assert.deepEqual(resolveGatewayModel('review', pinned, ['google/gemini-9.9-pro-preview']), { model: 'google/gemini-y-pro', source: 'GEMINI_REVIEW_MODEL' });
+    const config = loadModelConfig({ AI_GW_API_TOKEN: 'gw' });
+    assert.deepEqual(resolveGatewayModel('code', config, ['xai/grok-9']), { model: 'xai/grok-4.6', source: 'fallback' });
+    assert.deepEqual(resolveGatewayModel('plan', config, ['google/gemini-9.9-pro-preview']), { model: 'google/gemini-4-argon', source: 'fallback' });
+    assert.throws(() => resolveGatewayModel('nope', config, []), /Unknown model stage/);
+});
+
+test('gateway model resolution: the critic never resolves to the plan writer', () => {
+    const { loadModelConfig, resolveGatewayModel } = require('../scripts/model-config.js');
+    const config = loadModelConfig({ AI_GW_API_TOKEN: 'gw', PLAN_MODEL: 'google/gemini-3.12-pro-preview' });
+    assert.deepEqual(
+        resolveGatewayModel('critic', config, ['google/gemini-3.12-pro-preview']),
+        { model: 'google/gemini-3.1-pro-preview', source: 'fallback' },
+    );
+});
+
+test('review gateway: an unpinned review resolves from the one model-list call', async () => {
+    const { gatewayReviewModel } = require('../scripts/review-pr.js');
+    const { loadModelConfig } = require('../scripts/model-config.js');
+    let calls = 0;
+    const listing = (ids) => async (url) => {
+        calls += 1;
+        assert.equal(url, 'https://ai-gw.newpush.com/v1/models');
+        return { ok: true, status: 200, json: async () => ({ data: ids.map((id) => ({ id })) }) };
+    };
+    const config = loadModelConfig({ AI_GW_API_TOKEN: 'gw', GEMINI_REVIEW_MODEL: 'auto' });
+    const pick = await gatewayReviewModel(config, 'auto', listing(['google/gemini-3.1-pro-preview', 'google/gemini-3.12-pro-preview']));
+    assert.deepEqual(pick, { model: 'google/gemini-3.12-pro-preview', explicit: false, source: 'resolved', served: 'google/gemini-3.12-pro-preview' });
+    assert.equal(calls, 1);
+    const wildcard = await gatewayReviewModel(config, '', listing(['google/*']));
+    assert.deepEqual(wildcard, { model: 'google/gemini-3.1-pro-preview', explicit: false, source: 'fallback', served: 'google/gemini-3.1-pro-preview' });
+    const explicit = await gatewayReviewModel(config, 'gemini-x-pro', listing(['google/gemini-3.12-pro-preview']));
+    assert.deepEqual(explicit, { model: 'google/gemini-x-pro', explicit: true, source: 'pin', served: null });
+});
+
+test('critic on gateway: an unpinned critic sends the resolved model', async () => {
+    const { callCriticModel } = require('../coding-loop/critic.js');
+    const { loadModelConfig } = require('../scripts/model-config.js');
+    const sent = [];
+    const fetchImpl = async (url, opts) => {
+        if (String(url).endsWith('/models')) {
+            return { ok: true, status: 200, json: async () => ({ data: [{ id: 'google/gemini-3.12-pro-preview' }, { id: 'google/gemini-4-argon' }] }) };
+        }
+        sent.push(JSON.parse(opts.body).model);
+        return { ok: true, status: 200, json: async () => ({ choices: [{ finish_reason: 'stop', message: { content: '{"verdict":"pass","findings":[]}' } }] }) };
+    };
+    await callCriticModel('p', { config: loadModelConfig({ AI_GW_API_TOKEN: 'gw' }), fetchImpl });
+    await callCriticModel('p', { config: loadModelConfig({ AI_GW_API_TOKEN: 'gw', GEMINI_CRITIC_MODEL: 'gemini-x-pro' }), fetchImpl });
+    assert.deepEqual(sent, ['google/gemini-3.12-pro-preview', 'google/gemini-x-pro']);
 });

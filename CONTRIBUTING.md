@@ -18,6 +18,7 @@ If you are changing a specific area, read the closest guide too:
 - Docker path: [docs/examples/docker-agent-home.md](docs/examples/docker-agent-home.md)
 - Secret handling: [docs/tool-usages/secure-secret-management.md](docs/tool-usages/secure-secret-management.md)
 - Client security framing: [docs/PHASE_ZERO_SECURITY_BASELINE.md](docs/PHASE_ZERO_SECURITY_BASELINE.md)
+- UI on a tool: [docs/contributing/ui-style-guide.md](docs/contributing/ui-style-guide.md)
 
 ## Security Rules
 
@@ -90,12 +91,17 @@ npm run validate
 That runs:
 
 - the repository audit
+- the Biome linter for JavaScript and TypeScript (`npm run lint`)
 - contract tests
 - generator determinism checks
 - golden fixture checks
 - example smoke checks
 
 Use `npm test` directly only when you intentionally want the test suite without the audit wrapper.
+
+CI also lints the illustrative Python paths with [ruff](https://docs.astral.sh/ruff/) (`ruff.toml`). To run it locally, use `pipx run ruff check .` or any installed `ruff`.
+
+Formatting is configured (`biome.jsonc`, `ruff.toml`) but not enforced yet. A one-time reformat is scheduled for after in-flight branches land, so do not run `npm run format` across the repository in a feature PR.
 
 If you intentionally change generated-context sections, refresh the golden fixtures with:
 

@@ -87,12 +87,12 @@ let firestoreThreadDocs = [
 ];
 
 // Mock database structures for agent monitoring and statistics
-let execLogs = [
+const execLogs = [
   { timestamp: new Date(Date.now() - 60000).toISOString(), event: 'SYNC_COMPLETE', details: 'Mailbox exec@noemi.local synced successfully', actions: 2 },
   { timestamp: new Date(Date.now() - 120000).toISOString(), event: 'TRIAGE_VIP', details: 'Message msg_1routed to VIP branch (boss@company.com)', actions: 1 }
 ];
 
-let systemStats = {
+const systemStats = {
   totalProcessed: 1042,
   flaggedForReview: 14,
   autoRouted: 1028,

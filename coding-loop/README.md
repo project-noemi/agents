@@ -80,7 +80,7 @@ commit it, because it lists who your clients are. See
 | Role | Identity | Token / App | May |
 |---|---|---|---|
 | Conductor | `{company}-conductor` or `noemi-conductor` | `CONDUCTOR_GH_TOKEN` | Issues comment + labels |
-| Producer | `{company}-agent` or `noemi-agent` | `AGENT_GH_TOKEN` | Open PRs |
+| Producer | `{company}-agent` or `noemi-agent` | `AGENT_GH_TOKEN` (`AGENT_GH_TOKEN_CLASSIC` when the repository sets `AGENT_GH_USE_CLASSIC=true`, for a target outside the home organization) | Open PRs |
 | Reviewer | fleet reviewer App or `{company}-reviewer` | reviewer App / PAT | Post findings |
 
 `--post` on the Stage A runner **requires** `CONDUCTOR_GH_TOKEN`. It
@@ -269,9 +269,11 @@ is present (Decision [2026-10-29-0001]).
 NewPush gateway `AI_GW_API_TOKEN` / `AI_GW_API_KEY` at
 `https://ai-gw.newpush.com/v1` (override `AI_GW_BASE_URL`), which wins when set,
 **else** `XAI_API_KEY` against `https://api.x.ai/v1`. Gateway model ids are
-`provider/id`; the writer pins `xai/grok-4.6` unless `XAI_CODE_MODEL` is set
-(a bare id gets the `xai/` prefix). On the gateway the pin is the model: no
-catalogue pick and no substitute. The request sets
+`provider/id`. Unless `XAI_CODE_MODEL` is set (a bare id gets the `xai/`
+prefix), the writer ranks the gateway key's `xai/*` models with the same rule
+as the native catalogue and falls back to `xai/grok-4.6` only when the list
+cannot be read or has no Grok model (Decision [2026-11-14-0001]). An
+`XAI_CODE_MODEL` pin is the model: no substitute. The request sets
 `max_completion_tokens` (default 65536, override `XAI_MAX_TOKENS`) so thinking
 tokens are not taken from the file JSON. The NewPush gateway is LiteLLM and
 rejects that field for `grok-4.6` unless the body also sends
@@ -445,14 +447,31 @@ workflow mints `GCP_ACCESS_TOKEN` via `google-github-actions/auth`. One-time
 pool/provider setup: [`docs/examples/cross-model-review-setup.md`](../docs/examples/cross-model-review-setup.md)
 Part 1.
 
-## Graphite stacked PRs
+**Robot and model secrets in Actions** (Decision [2026-11-05-0001]): the same
+workflow reads `AGENT_GH_TOKEN`, `AI_GW_API_TOKEN`, `AI_GW_API_KEY`, and
+`XAI_API_KEY` from Infisical when both `INFISICAL_PROJECT_ID` and
+`INFISICAL_IDENTITY_ID` are set. Login is GitHub OIDC as the identity those
+variables already name (`infisical login --method=oidc-auth`), audience
+`INFISICAL_OIDC_AUDIENCE` or `infisical`. The read is one named secret at a
+time from environment `dev` at path `/`. The official Infisical GitHub Action
+injects every secret in a folder, so this workflow does not use it. Direct
+mode (both variables unset) still uses the named Actions secrets. One variable
+without the other fails the job. Before `--implement`, a present producer
+token must be the GitHub user `noemi-agent`. Conductor credentials, the client
+registry, the budget flag, and the requester check are unchanged. Callers in
+`templates/ci/coding-loop-caller.yml` pin `@main`, so they keep the previous
+workflow until a release promotes `develop`.
 
-1. Detecting a stack: PR descriptions mention "Stack:" or "Base PR", or sequential PRs are based on each other's branches.
-2. Never merge a child PR into its parent branch. The merge target is always `develop`. Never change a PR's base by hand.
-3. Merge from the bottom up into `develop`, in one Graphite stack merge or through the Graphite merge queue.
+## Native GitHub stacked PRs
+
+Never use Graphite or the `gt` CLI. Stacked work uses standard git plus `gh`, or GitHub's native stacked pull requests (`gh stack`). The stack trunk in this repository is `develop`, not `main`. Install the official extension with `gh extension install github/gh-stack` only if you are using `gh stack`; the GitHub website and ordinary git plus `gh` also work. Agents do not merge or approve pull requests.
+
+1. Detecting a stack: the GitHub stack UI, a "Stack:" note in the PR body, or sequential PRs whose bases are each other's branches.
+2. Never merge a child PR into its parent branch. The landing target is always `develop`. Never change a PR's base by hand.
+3. Stacks land from the bottom up into `develop`, through GitHub's native stack merge or the merge queue. Do not use Graphite or a Graphite merge queue.
 4. If an upper PR is ready first, leave it open until everything below it has landed.
-5. After anything lands on `develop`, run `gt sync`, `gt restack`, then `gt submit --stack`.
-6. To fix a lower PR, use `gt modify` on that branch, then `gt restack` and `gt submit --stack`. Force-pushing is expected on stacked branches. Do not use "merge develop in, no rebase, no force-push" on stacked branches; that rule applies only to non-stacked branches.
+5. After anything lands on `develop`, run `gh stack sync` (or rebase the remaining branches onto `develop` with standard git and update the PRs with `gh`). Then `gh stack submit` if you are using the extension. Do not run `gt sync`, `gt restack`, or `gt submit`.
+6. To fix a lower PR, commit on that branch (or use `gh stack modify`), then `gh stack sync` and `gh stack submit` if you are using the extension. Do not use `gt modify`. Do not run `git push --force`; if a rebase is needed, use `gh stack sync` or `gh stack rebase` rather than a manual force-push.
 7. Keep stacks to 3–5 PRs of about 500 changed lines each. Split larger plans into several short stacks.
 8. Ship-together notes must say "Ship together with #N. Merge from the bottom up into develop", never "Merge with #N".
 9. Run the AI reviewer once per revision (or on demand), not on every push.

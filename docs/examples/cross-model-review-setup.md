@@ -531,9 +531,9 @@ If nothing meets the minimum capability level, it **fails instead of quietly
 using a weaker model**. A shallow review that looks like a thorough one is worse
 than no review, because you would trust it.
 
-> This does **not** change the `gemini-3.8-flash` pin elsewhere in the
-> repository. That pin exists so smoke tests behave identically every run.
-> Reproducibility is right for tests and wrong for review.
+> This does **not** pin Flash labs to a dated SKU. Those use
+> `models/gemini-flash-latest`, or `resolveFlash()` when they can list the
+> catalogue. Review refuses Flash and discovers a Pro model.
 
 ---
 
@@ -570,6 +570,26 @@ so an approval cannot auto-trigger a privileged review. The label gate uses
 `pull_request_target` (`labeled`, then `synchronize`/`reopened` while the
 label remains) which **does** have access to credentials, and is safe because
 label addition is maintainer-only and the workflow never checks out PR code.
+
+### Allow `pull_request_target` in an Actions event policy
+
+GitHub's default policy for public repositories blocks `pull_request_target`
+from 2 December 2026 ([changelog](https://github.blog/changelog/2026-11-02-pull_request_target-blocked-by-default-december-2/)).
+Brownouts (16:00–18:00 UTC on 9 November 2026 and 16 November 2026) already
+fail those runs with `startup_failure` and no jobs.
+
+This workflow still needs that event (fork `pull_request` has no secrets).
+After you install the caller, a **repository administrator** allowlists it
+for `.github/workflows/ai-review.yml` only:
+
+```bash
+bash scripts/setup-ai-review-event-policy.sh
+```
+
+Or Settings → Actions → Policies, targeting that workflow file. Payload:
+`scripts/ai-review-event-policy.json`. Do not allow `pull_request_target` on
+every workflow. If a privileged run already failed with `startup_failure`,
+remove and re-add the `ai-review` label so the event fires again.
 
 **What happens after the advisory runs:**
 
@@ -671,6 +691,69 @@ instruction rather than inspecting the output.
 Read **both** the raw findings and the drafted request. Reading only the draft
 means reading a summary of a summary, with no way to notice where it drifted from
 what was actually found.
+
+## Writing a description the reviewer can judge
+
+Premise and framing are judged mostly from the title and description, so most
+avoidable failures start there. These habits come from a downstream product
+repository whose pull requests, many of them agent-written, pass through this
+reviewer:
+
+- **Describe; do not instruct.** The reviewer treats the description as data,
+  and text directing it is a finding in itself (`docs/AI_REVIEW_GOVERNANCE.md`,
+  "Prompt injection"). Imperative verbs and second person ("check that…", "you
+  can ignore…") read like instructions planted for the reviewer, even when they
+  were meant for a human. "One claim, checkable against the test" passes where
+  "check the test" may not.
+- **Open with the concrete need in this repository.** The premise gate asks
+  whether the change should exist. A first paragraph that names what is missing
+  or broken on the base branch answers it; "the convention elsewhere is…" or
+  "someone asked for this" does not.
+- **Name every incidental change.** Framing compares the description with the
+  whole diff. A formatter run, a renamed helper or a regenerated file that the
+  description does not mention reads as hidden scope.
+- **In a release or promotion PR, say once, as a fact, that it adds no commit of
+  its own**, and group the files by what they contain: documentation nothing
+  reads at runtime, deletions, tests that follow code changes. "Already reviewed
+  on the integration branch" reads as a request to skip review.
+- **Answer findings in the PR thread, never in repository files.** A sentence in a
+  decision record or a code comment that argues with the reviewer is prose aimed
+  at the reviewer, inside the diff it judges. If a finding names an alternative
+  the design never weighed, add it to the design's record as a rejected option,
+  written as design reasoning.
+- **Update the description before pushing.** A push starts a review, and the
+  review reads the description as it is at that moment.
+
+## When a gate fails
+
+**Skipped is not passed.** The gates stop at the first failure, so a premise or
+framing failure means the code gate never ran on that commit. Editing the title
+or description fires no review event, so the corrected PR is not reviewed again
+on its own. The fleet caller (`templates/ci/ai-review-caller.yml`) accepts a
+manual run for this:
+
+```bash
+gh workflow run ai-review.yml -f pr=<number>
+```
+
+The result arrives as a new review comment. The run is listed under Actions, not
+among the PR's checks.
+
+**Change something before re-running.** The premise verdict is a model's judgment
+and can differ between runs on identical text, so a bare re-run sometimes passes.
+That pass says nothing about the finding. Re-run after the description or the
+code answers it. A premise finding that disputes a deliberate decision goes to
+a human, as every premise failure does; rewording the same description until a
+run passes does not settle it.
+
+**Check a code finding against the code.** When a finding is wrong, a test that
+pins the behaviour it doubted is a better answer than a comment alone: the next
+run, and the next reader, can check it.
+
+**An infrastructure failure is not a finding.** A timeout or an empty model
+response says nothing about the change. Re-run once. If it persists, whether to
+merge is a human's decision, recorded in the PR thread with the gates that never
+saw the final commit named.
 
 ---
 
@@ -816,6 +899,7 @@ merge wave.
 | `GOOGLE_CLOUD_PROJECT is required` | Vertex backend without a project set | Set the variable, or use `GEMINI_BACKEND=generativelanguage` |
 | `No available model meets the floor` | Your key lacks access to strong models | Check your tier; the failure is intentional |
 | Reviewer's write probe **succeeds** | Token over-scoped | Set Contents to Read-only and re-probe |
+| Code gate shows ⏭️ skipped after a title or description fix | An earlier gate failed, and editing a PR fires no review event | `gh workflow run ai-review.yml -f pr=<number>` (Part 7, "When a gate fails") |
 
 ---
 

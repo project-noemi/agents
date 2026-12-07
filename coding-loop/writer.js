@@ -11,7 +11,8 @@ const { httpError, modelRetryOptions } = require('./http.js');
 const {
   GATEWAY_DEFAULTS, NEWPUSH_AI_GW, XAI_API, loadModelConfig, normalizeApiBase,
 } = require('../scripts/model-config.js');
-const { chatJson } = require('../scripts/model-chat.js');
+const { chatJson, formatModelHttpError, listChatModels } = require('../scripts/model-chat.js');
+const { gatewayHeaders } = require('../scripts/gateway-http.js');
 
 const NEWPUSH_AI_GW_V1 = `${NEWPUSH_AI_GW}/v1`;
 const DEFAULT_GW_GROK_MODEL = GATEWAY_DEFAULTS.code;
@@ -37,6 +38,7 @@ function resolveWriterAuth(env = process.env) {
       apiBase: config.gateway.openaiBase,
       source: config.gateway.source,
       pinDefault: config.stages.code.model,
+      pinSource: config.stages.code.source,
       mode: 'gateway',
     };
   }
@@ -54,6 +56,16 @@ function resolveWriterAuth(env = process.env) {
   );
   err.status = 400;
   throw err;
+}
+
+async function gatewayWriterModel(auth, env, fetchImpl) {
+  if (auth.pinSource !== 'default') return auth.pinDefault;
+  try {
+    const ids = await listChatModels({ apiBase: auth.apiBase, apiKey: auth.apiKey, fetchImpl });
+    return selectGrokModel(ids.filter((id) => String(id).startsWith('xai/'))).id;
+  } catch {
+    return auth.pinDefault;
+  }
 }
 
 function assertWriterKey(env = process.env) {
@@ -218,10 +230,18 @@ function grokMessageText(message) {
 
 async function listGrokModels({ apiKey, apiBase = XAI_API, fetchImpl = fetch }) {
   const res = await fetchImpl(`${apiBase}/models`, {
-    headers: { Authorization: `Bearer ${apiKey}` },
+    headers: gatewayHeaders({ Authorization: `Bearer ${apiKey}` }),
   });
   if (!res.ok) {
-    throw httpError(`xAI models → ${res.status}`, res.status);
+    let raw = '';
+    try {
+      raw = typeof res.text === 'function' ? await res.text() : '';
+    } catch {
+      raw = '';
+    }
+    throw formatModelHttpError({
+      label: 'xAI models', status: res.status, headers: res.headers, raw, apiKey,
+    });
   }
   const body = await res.json();
   return (body.data || []).map((item) => item.id);
@@ -261,7 +281,12 @@ function formatSource(source) {
   return `Path: ${neutralizeFenceTags(source.path)}\n${fenceData('file', source.content)}`;
 }
 
-const MAX_SOURCE_CHARS = 100000;
+// Per-file cap on the base-branch sources the writer reads for context. Every path the
+// plan names is loaded whole, and an owning requirements document of a fleet repository
+// runs past 100k characters, so the old cap refused Stage C for any issue that cited it
+// (Decision [2026-11-03-0001]). 500k characters is roughly 125k tokens, inside the
+// writer model's context together with the plan and the issue.
+const MAX_SOURCE_CHARS = 500000;
 
 /**
  * Read each plan file from the target repository at the base branch through
@@ -375,9 +400,12 @@ async function draftChanges({
     ? () => callModel({ issue, plan })
     : async () => {
       const auth = resolveWriterAuth(env);
-      // Gateway: the pin is the model. No catalogue pick, no substitute.
+      // Gateway: an XAI_CODE_MODEL pin is the model (no substitute). Without
+      // one, the key's xai/* models are ranked like the native catalogue
+      // (Decision [2026-11-14-0001]); the fallback id is used only when the
+      // list cannot be read or has no Grok model.
       const modelId = auth.mode === 'gateway'
-        ? auth.pinDefault
+        ? await gatewayWriterModel(auth, env, fetchImpl)
         : selectGrokModel(
           await listGrokModels({ apiKey: auth.apiKey, apiBase: auth.apiBase, fetchImpl }),
           { pin: env.XAI_CODE_MODEL || '' },
@@ -413,6 +441,7 @@ async function draftChanges({
 module.exports = {
   CARVE_OUT,
   MAX_FILES,
+  MAX_SOURCE_CHARS,
   XAI_API,
   NEWPUSH_AI_GW_V1,
   DEFAULT_GW_GROK_MODEL,

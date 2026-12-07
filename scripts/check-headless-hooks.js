@@ -169,7 +169,7 @@ function canonicalHome(dir) {
         // realpath catches a symlink to the interactive home, and on a
         // case-insensitive volume a differently-cased spelling of it.
         return fs.realpathSync.native(resolved);
-    } catch (err) {
+    } catch {
         return resolved;
     }
 }
@@ -271,7 +271,7 @@ function evaluateClaudeSettings({ settingsText, bare }) {
     let parsed;
     try {
         parsed = JSON.parse(String(settingsText).replace(/^\uFEFF/, ''));
-    } catch (err) {
+    } catch {
         // The parser's own message quotes the input. A fixed sentence does not.
         return { findings: [finding('block', 'claude-settings', 'Claude settings are invalid JSON')] };
     }

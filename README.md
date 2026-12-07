@@ -28,11 +28,11 @@ This repository is the open, auditable agent library of the NoéMI framework. Pr
 
 It provides a structured blueprint for building a **governed Virtual Workforce** using:
 
-* 33 AI agent specifications across 9 domains (coding, communication, education, engineering, guardian, infrastructure, marketing, operations, product)
-* 20 skills — 19 markdown skills plus the model-fusion-consensus definition pack — covering classification, verification, reporting, security, orchestration, and operations
-* 18 MCP protocol definitions for safe integration with Google Workspace (Drive, Docs, Sheets, Slides, Calendar, Gmail, Meet, Chat, Keep, Forms, Contacts, Admin), Slack, GitHub, n8n, web search, and unified logging (Loki/Grafana)
+* 42 AI agent specifications across 11 domains (coding, communication, education, engineering, guardian, infrastructure, marketing, operations, product, productivity, strategy), listed in the generated [agent index](tests/fixtures/generated/agent-index.md)
+* 25 skills — 24 markdown skills plus the model-fusion-consensus definition pack — covering classification, compliance, marketing, operations, orchestration, reporting, security, and verification
+* 20 MCP protocol definitions for safe integration with Google Workspace (Drive, Docs, Sheets, Slides, Calendar, Gmail, Meet, Chat, Keep, Forms, Contacts, Admin), Slack, GitHub, n8n, IT Glue, Buffer, Typefully, web search, and unified logging (Loki/Grafana)
 
-The public site's repository panel, checked on 2026-10-25, counts 12 agent units: each domain once, with the coding domain split into architect, bolt, mender, and sentinel. Skills (20) and MCP protocols (18) use the same count as that panel. The 33 above are the specification files in those units.
+The public site's repository panel uses the same counter as [`scripts/update-agents-stats.mjs`](https://github.com/project-noemi/website/blob/main/scripts/update-agents-stats.mjs) in `project-noemi/website`. Checked on 2026-12-06 it shows 41 agents, 25 skills and 20 MCP protocols. Skills and MCP protocols match this repository: markdown files under `skills/` plus `skills/model-fusion-consensus/definition.json`, and the markdown files in `mcp-protocols/`. The panel counts one agent unit per specification file directly under `agents/<domain>/`, or one unit for a folder of variants, and it also counts `agents/guardian/jailbreak-monitor-agent.json`. The generated index lists every specification file, so Bolt's three language specs are three rows there and one unit on the panel: 42 files, minus the 2 extra Bolt variants, plus the JSON companion, is 41.
 * Governance frameworks aligned with **Phase 0 Security**, **AI TRiSM** (a framework defined by Gartner®, Inc.), and the **4D AI Fluency Framework** (Delegation, Description, Discernment, Diligence)
 * Value lenses and operating profiles that let teams tune agents to specific business contexts without forking the specs
 

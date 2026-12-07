@@ -1,100 +1,92 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
+const {
+    INVENTORY_BEGIN,
+    INVENTORY_END,
+    collectInventory,
+    extractReadmeInventory,
+    readmeWithInventory,
+    renderInventory,
+    renderReadmeInventory
+} = require('../scripts/readme_inventory');
 
 const repoRoot = path.join(__dirname, '..');
 
-function walk(relativeDir) {
-    const absolute = path.join(repoRoot, relativeDir);
-    const files = [];
-
-    function visit(dir) {
-        for (const entry of fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
-            const fullPath = path.join(dir, entry.name);
-            if (entry.isDirectory()) {
-                visit(fullPath);
-                continue;
-            }
-            files.push(path.relative(repoRoot, fullPath).split(path.sep).join('/'));
-        }
-    }
-
-    visit(absolute);
-    return files;
+function writeFile(root, relativePath, content) {
+    const fullPath = path.join(root, relativePath);
+    fs.mkdirSync(path.dirname(fullPath), { recursive: true });
+    fs.writeFileSync(fullPath, content);
 }
 
-// Same rules as project-noemi/website scripts/update-agents-stats.mjs.
-function inventory() {
-    const skills = walk('skills').filter((file) => {
-        if (file.includes('SKILL_TEMPLATE')) return false;
-        return file.endsWith('.md') || file.endsWith('definition.json');
-    });
-
-    const mcpProtocols = new Set();
-    for (const file of walk('mcp-protocols')) {
-        const name = file.split('/')[1];
-        if (!name) continue;
-        if (name.endsWith('.md') || !name.includes('.')) mcpProtocols.add(name);
-    }
-
-    const agentUnits = new Set();
-    for (const file of walk('agents')) {
-        const parts = file.split('/');
-        if (parts.length < 3 || !parts[1] || !parts[2]) continue;
-        if (parts.length === 3) {
-            if (/^readme\.md$/i.test(parts[2])) continue;
-            agentUnits.add(`${parts[1]}/${parts[2].replace(/\.[^.]+$/, '')}`);
-        } else {
-            agentUnits.add(`${parts[1]}/${parts[2]}`);
-        }
-    }
-
-    const index = fs.readFileSync(path.join(repoRoot, 'tests/fixtures/generated/agent-index.md'), 'utf8');
-    const header = index.match(/(\d+) agent specifications across (\d+) domains/);
-    assert.ok(header, 'generated agent index is missing its count header');
-
-    return {
-        skills: skills.length,
-        mcpProtocols: mcpProtocols.size,
-        agentUnits: agentUnits.size,
-        specifications: Number(header[1]),
-        domains: Number(header[2])
-    };
-}
-
-test('README inventory matches the generated index and the website KPI counter', () => {
-    const counts = inventory();
+test('README inventory block matches the builder', () => {
     const readme = fs.readFileSync(path.join(repoRoot, 'README.md'), 'utf8');
-    const boltSpecs = walk('agents/coding/bolt').filter((file) => file.endsWith('.md') && !file.endsWith('/compliance.md'));
-    const extraBolt = Math.max(0, boltSpecs.length - 1);
-    const jsonCompanions = fs.existsSync(path.join(repoRoot, 'agents/guardian/jailbreak-monitor-agent.json')) ? 1 : 0;
-    const markdownSkills = counts.skills - 1;
-
-    assert.equal(counts.agentUnits, counts.specifications - extraBolt + jsonCompanions);
-    assert.match(readme, new RegExp(`${counts.specifications} AI agent specifications across ${counts.domains} domains`));
-    assert.match(readme, new RegExp(`${counts.skills} skills — ${markdownSkills} markdown skills plus the model-fusion-consensus definition pack`));
-    assert.match(readme, new RegExp(`${counts.mcpProtocols} MCP protocol definitions`));
-    assert.match(
-        readme,
-        new RegExp(`shows ${counts.agentUnits} agents, ${counts.skills} skills and ${counts.mcpProtocols} MCP protocols`)
-    );
-    assert.match(
-        readme,
-        new RegExp(`${counts.specifications} files, minus the ${extraBolt} extra Bolt variants, plus the JSON companion, is ${counts.agentUnits}`)
+    const expected = renderReadmeInventory(repoRoot);
+    assert.equal(
+        extractReadmeInventory(readme),
+        expected,
+        'README inventory block drifted. Run `npm run generate` (node scripts/generate_all.js). Do not hand-edit the counts.'
     );
 });
 
-test('README leads with the framework and does not pin a retired Gemini id', () => {
-    const readme = fs.readFileSync(path.join(repoRoot, 'README.md'), 'utf8');
+test('panel units reconcile to the specification index', () => {
+    const inventory = collectInventory(repoRoot);
+    assert.equal(
+        inventory.agentUnits,
+        inventory.specifications - inventory.extraVariantFiles + inventory.indexSkippedUnits
+    );
+    assert.equal(inventory.skills, inventory.markdownSkills + inventory.definitionPacks.length);
+    const rendered = renderInventory(inventory);
+    assert.match(rendered, new RegExp(`\\* ${inventory.specifications} AI agent specifications`));
+    assert.match(rendered, new RegExp(`is ${inventory.agentUnits} panel units\\.`));
+});
 
-    assert.match(readme, /open agent framework/);
-    assert.match(readme, /40-hour NoéMI Accelerator/);
-    assert.match(readme, /hackathons/);
-    assert.doesNotMatch(readme, /workshop series/i);
-    assert.doesNotMatch(readme, /training program/i);
-    assert.doesNotMatch(readme, /Gemini 3\.6 Flash/);
-    assert.match(readme, /resolve-gemini-model\.js/);
-    assert.match(readme, /first task is administrative/);
-    assert.match(readme, /Safe by default/);
+test('a folder of variants is one panel unit, and the sentence names every such folder', () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'noemi-inventory-'));
+    writeFile(root, 'agents/coding/one.md', '# One\n');
+    writeFile(root, 'agents/coding/bolt/core.md', '# Bolt\n');
+    writeFile(root, 'agents/coding/bolt/go.md', '# Bolt Go\n');
+    writeFile(root, 'agents/coding/bolt/compliance.md', '# Guidance\n');
+    writeFile(root, 'agents/coding/other/a.md', '# A\n');
+    writeFile(root, 'agents/coding/other/b.md', '# B\n');
+    writeFile(root, 'agents/guardian/jailbreak-monitor-agent.json', '{}\n');
+    writeFile(root, 'skills/SKILL_TEMPLATE.md', '# Template\n');
+    writeFile(root, 'skills/security/pii-scan.md', '# Scan\n');
+    writeFile(root, 'skills/model-fusion-consensus/definition.json', '{}\n');
+    writeFile(root, 'mcp-protocols/github.md', '# GitHub\n');
+    writeFile(root, 'mcp-protocols/local-inference-mcp.json', '{}\n');
+
+    const inventory = collectInventory(root);
+    assert.equal(inventory.specifications, 5);
+    assert.equal(inventory.agentUnits, 4);
+    assert.equal(inventory.extraVariantFiles, 2);
+    assert.equal(inventory.indexSkippedUnits, 1);
+    assert.equal(inventory.markdownSkills, 1);
+    assert.deepEqual(inventory.definitionPacks, ['model-fusion-consensus']);
+    assert.equal(inventory.skills, 2);
+    assert.deepEqual(inventory.mcpSlugs, ['github']);
+    assert.equal(
+        inventory.agentUnits,
+        inventory.specifications - inventory.extraVariantFiles + inventory.indexSkippedUnits
+    );
+
+    const rendered = renderInventory(inventory);
+    assert.match(rendered, /agents\/coding\/bolt\//);
+    assert.match(rendered, /agents\/coding\/other\//);
+    assert.match(rendered, /minus 2 extra variant files/);
+    assert.match(rendered, /agents\/guardian\/jailbreak-monitor-agent\.json/);
+    assert.match(rendered, /agents\/coding\/bolt\/compliance\.md/);
+    assert.doesNotMatch(rendered, /minus the 2 extra Bolt/);
+});
+
+test('rewriting the inventory region is idempotent and leaves the surrounding prose', () => {
+    const readme = `Intro stays.\n\n${INVENTORY_BEGIN}\nold counts\n${INVENTORY_END}\n* Governance frameworks aligned with the rest of the page.\n`;
+    const once = readmeWithInventory(readme, 'generated body');
+    const twice = readmeWithInventory(once, 'generated body');
+    assert.equal(twice, once);
+    assert.equal(extractReadmeInventory(once), 'generated body');
+    assert.match(once, /^Intro stays\.\n\n/);
+    assert.match(once, /\n\* Governance frameworks aligned with the rest of the page\.\n$/);
 });

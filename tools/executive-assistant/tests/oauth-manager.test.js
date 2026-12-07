@@ -1,6 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
 import { OAuthManager } from '../oauth-manager.js';
-import { google } from 'googleapis';
 
 vi.mock('googleapis', () => {
   return {

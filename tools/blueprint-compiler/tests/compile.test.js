@@ -9,6 +9,9 @@ import { withEnv } from "./helpers/fake-network.js";
 
 const root = dirname(fileURLToPath(import.meta.url));
 const fixture = (name) => join(root, "..", "fixtures", name);
+// Reads an own property without the __proto__ accessor, so a heading named
+// "__proto__" is checked as stored data rather than as the object's prototype.
+const ownValue = (obj, key) => Object.getOwnPropertyDescriptor(obj, key)?.value;
 
 test("parses a valid persona and extracts skill refs", async () => {
   const result = await compileFile(fixture("architect.core.md"), {
@@ -271,10 +274,9 @@ test("parse handles __proto__ heading without crashing or polluting Object.proto
     source: { kind: "file", ref: "test.md" },
   });
 
-  // Use bracket notation to access __proto__ as a regular property
-  assert.equal(ir.sections["__proto__"], "Malicious content");
-  // Verify Object.prototype was not polluted (Object.prototype.__proto__ is null, not undefined)
-  assert.equal(Object.prototype.__proto__, null);
+  assert.equal(ownValue(ir.sections, "__proto__"), "Malicious content");
+  // Object.prototype still has no prototype of its own: it was not polluted.
+  assert.equal(Object.getPrototypeOf(Object.prototype), null);
   assert.equal(ir.sections.Role, "Test role");
   assert.equal(ir.sections.Tone, "Test tone");
 });
@@ -327,8 +329,7 @@ test("parse handles multiple dangerous headings without crashing", () => {
     source: { kind: "file", ref: "test.md" },
   });
 
-  // Use bracket notation for __proto__ to avoid accessor behavior
-  assert.equal(ir.sections["__proto__"], "First malicious");
+  assert.equal(ownValue(ir.sections, "__proto__"), "First malicious");
   assert.equal(ir.sections.constructor, "Second malicious");
   assert.equal(ir.sections.toString, "Third malicious");
   assert.equal(ir.sections.Role, "Test role");

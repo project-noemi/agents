@@ -1,12 +1,21 @@
 import { REQUIRED_HEADINGS } from "./ir.js";
 
-function hasRefusal(sections) {
+/**
+ * The text of the Refusal Criteria subsection under Rules & Constraints, or
+ * "" when it is absent. A heading with nothing under it yields "": the
+ * runtime (providers/context.js) drops an empty refusal, so an empty
+ * subsection must fail validation exactly like a missing one.
+ */
+function refusalText(sections) {
   const subsections = sections["Rules & Constraints:subsections"];
   if (subsections && Object.hasOwn(subsections, "Refusal Criteria")) {
-    return true;
+    return String(subsections["Refusal Criteria"] ?? "").trim();
   }
+  // An IR built without the parser may keep the H3 inside the Rules body.
+  // Take the text from the heading to the next heading or the end.
   const rules = sections["Rules & Constraints"] ?? "";
-  return /^###\s+Refusal Criteria\s*$/im.test(rules);
+  const match = rules.match(/^###\s+Refusal Criteria\s*$([\s\S]*?)(?=^#{1,3}\s|(?![\s\S]))/im);
+  return match ? match[1].trim() : "";
 }
 
 /**
@@ -29,10 +38,10 @@ export function validateBlueprint(ir) {
     }
   }
 
-  if (!hasRefusal(ir.sections)) {
+  if (!refusalText(ir.sections)) {
     errors.push({
       code: "MISSING_REFUSAL",
-      message: 'Required subsection "Refusal Criteria" is missing under Rules & Constraints.',
+      message: 'Required subsection "Refusal Criteria" is missing or empty under Rules & Constraints.',
       path: "Refusal Criteria",
     });
   }

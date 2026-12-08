@@ -153,6 +153,74 @@ test("rejects top-level ## Refusal Criteria (not nested under Rules & Constraint
   assert.ok(errors.some((e) => e.code === "MISSING_REFUSAL"));
 });
 
+// A complete persona whose Rules & Constraints section ends with `rulesTail`.
+const personaWithRules = (rulesTail) =>
+  [
+    "# Test — Agent",
+    "",
+    "## Role",
+    "Test role",
+    "",
+    "## Tone",
+    "Test tone",
+    "",
+    "## Capabilities",
+    "Test capabilities",
+    "",
+    "## Mission",
+    "Test mission",
+    "",
+    "## Rules & Constraints",
+    "Some rules here.",
+    "",
+    ...rulesTail,
+    "",
+    "## Data Inventory",
+    "Test data",
+    "",
+    "## Boundaries",
+    "Test boundaries",
+    "",
+    "## Workflow",
+    "Test workflow",
+    "",
+    "## Audit Log",
+    "Test audit log",
+    "",
+    "## External Tooling Dependencies",
+    "Test dependencies",
+  ].join("\n");
+
+const refusalErrors = (md) =>
+  validateBlueprint(parseBlueprint(md, { source: { kind: "file", ref: "test.md" } })).filter(
+    (e) => e.code === "MISSING_REFUSAL",
+  );
+
+test("rejects an empty ### Refusal Criteria subsection", () => {
+  assert.equal(refusalErrors(personaWithRules(["### Refusal Criteria"])).length, 1);
+});
+
+test("rejects a whitespace-only ### Refusal Criteria subsection", () => {
+  assert.equal(refusalErrors(personaWithRules(["### Refusal Criteria", "   ", "\t"])).length, 1);
+});
+
+test("rejects a ### Refusal Criteria subsection followed directly by another subsection", () => {
+  const md = personaWithRules(["### Refusal Criteria", "", "### Escalation", "Ask a human."]);
+  assert.equal(refusalErrors(md).length, 1);
+});
+
+test("rejects an empty Refusal Criteria heading kept inside a hand-built Rules body", () => {
+  const ir = parseBlueprint(personaWithRules([]), { source: { kind: "file", ref: "test.md" } });
+  ir.sections["Rules & Constraints"] = "Some rules here.\n\n### Refusal Criteria\n\n### Escalation\nAsk a human.";
+  assert.ok(validateBlueprint(ir).some((e) => e.code === "MISSING_REFUSAL"));
+  ir.sections["Rules & Constraints"] = "Some rules here.\n\n### Refusal Criteria\n1. Will not do X.";
+  assert.ok(!validateBlueprint(ir).some((e) => e.code === "MISSING_REFUSAL"));
+});
+
+test("accepts a ### Refusal Criteria subsection with content", () => {
+  assert.equal(refusalErrors(personaWithRules(["### Refusal Criteria", "1. Will not do X."])).length, 0);
+});
+
 test("rejects Rules & Constraints with text 'refusal criteria' but no ### heading", () => {
   const md = [
     "# Test — Agent",

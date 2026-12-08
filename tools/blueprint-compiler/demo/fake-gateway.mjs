@@ -8,7 +8,7 @@
 //
 // Then point the compiler at it (plain http is allowed for localhost only):
 //   AI_GW_API_KEY=demo AI_GW_BASE_URL=http://127.0.0.1:8787 \
-//     node src/cli.js compile fixtures/architect.core.md --provider mastra
+//     node src/cli.js compile fixtures/architect.core.md --runtime mastra --provider xai
 import http from "node:http";
 import { parseArgs } from "node:util";
 

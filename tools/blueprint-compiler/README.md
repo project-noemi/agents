@@ -4,7 +4,8 @@ Turns a NoéMI Markdown persona into a Blueprint IR and runs it on a configured
 model provider (`mock`, `gemini`, and `xai` for Grok), either directly or as a
 Mastra agent (`--runtime mastra`), falling back to the next provider when one is
 unavailable. The persona can come from a local file, an http(s) URL, or the
-versioned registry.
+versioned registry. NoéMI Studio (`studio/`) puts a browser on top: author, save
+and run blueprints, and compare providers side by side in the Arena.
 
 This is not the fleet spec library. Specs live in `agents/`, `skills/`, and
 `mcp-protocols/`. This package *reads* them.
@@ -13,6 +14,7 @@ This is not the fleet spec library. Specs live in `agents/`, `skills/`, and
 
 ```bash
 cd tools/blueprint-compiler
+npm ci          # installs @mastra/core, which the test suite exercises
 npm test        # offline: every network call is faked
 node src/cli.js compile fixtures/architect.core.md --provider mock --prompt "hello"
 ```
@@ -42,65 +44,52 @@ op run --env-file=.env.template -- node src/cli.js compile fixtures/architect.co
 |---|---|---|
 | `NOEMI_PREFERRED_PROVIDER` | Provider used when `--provider` is omitted | `mock` |
 | `NOEMI_FALLBACK_PROVIDERS` | Comma-separated, tried in order after the preferred one fails | none |
+| `NOEMI_RUNTIME` | How the chosen provider's model is called: `direct` or `mastra` (see [Runtimes](#runtimes)). `--runtime` overrides it | `direct` |
 | `AI_GW_API_KEY` | NewPush gateway virtual key. Required for `gemini` and `xai` | none |
 | `AI_GW_BASE_URL` | Gateway origin (override for forks or staging) | `https://ai-gw.newpush.com` |
+| `AI_GW_MAX_RETRIES` | Retries per provider on 429 / 5xx / network failure, before falling back | `3` |
+| `AI_GW_RETRY_BASE_MS` | First backoff delay; doubles each retry (capped at 8s, plus jitter) | `1000` |
 | `GEMINI_MODEL` | Gemini model, Google-native id (a `google/` prefix is stripped) | `gemini-3.8-flash` |
 | `GEMINI_TIMEOUT_MS` | Per-request timeout | `30000` |
 | `XAI_MODEL` | Grok model (`xai/` is added if missing) | `xai/grok-4.6` |
 | `XAI_TIMEOUT_MS` | Per-request timeout | `30000` |
-| `NOEMI_RUNTIME` | How the chosen provider's model is called: `direct` or `mastra` (see [Runtimes](#runtimes)). `--runtime` overrides it | `direct` |
-| `AI_GW_MAX_RETRIES` | Retries per provider on 429 / 5xx / network failure, before falling back | `3` |
-| `AI_GW_RETRY_BASE_MS` | First backoff delay; doubles each retry (capped at 8s, plus jitter) | `1000` |
-| `NOEMI_HTTP_ALLOWED_HOSTS` | Comma-separated host allowlist for http(s) and registry personas. Empty means any https host | none |
-| `NOEMI_LOADER_TIMEOUT_MS` | Timeout for fetching a remote persona | `10000` |
-| `NOEMI_LOADER_MAX_BYTES` | Size cap for a remote persona | `262144` |
-| `NOEMI_REGISTRY_URL` | Registry base URL (see [Loaders](#loaders)) | `https://raw.githubusercontent.com/project-noemi/agents` |
-| `NOEMI_REGISTRY_VERSION` | Version used when a registry ref has no `@version` | `main` |
-| `NOEMI_STUDIO_HOST` | Address the Studio server binds to | `127.0.0.1` |
-| `NOEMI_STUDIO_PORT` | Studio server port (the Studio dev proxy expects `8787`) | `8787` |
-| `NOEMI_STUDIO_MAX_BODY_BYTES` | Request body cap for the Studio server | `524288` |
-| `NOEMI_STUDIO_ORIGIN` | Single CORS origin allowed to call the Studio server. Unset means same-origin only (the Vite proxy) | none |
-| `NOEMI_STUDIO_DATA_DIR` | The one folder for saved blueprints and run history. Created on first use, git-ignored | `data/` in this package |
-| `NOEMI_STUDIO_MAX_BLUEPRINTS` | Most blueprints that can be saved | `200` |
-| `NOEMI_STUDIO_MAX_RUNS` | Run-history rows kept, oldest dropped first | `500` |
-| `NOEMI_STUDIO_RATE_LIMIT` | Studio server requests allowed per minute | `120` |
-| `NOEMI_STUDIO_RUN_RATE_LIMIT` | Studio runs allowed per minute | `20` |
-| `NOEMI_STUDIO_TOKEN` | **Secret.** Shared bearer token for the Studio server: every route except `GET /api/health` needs `Authorization: Bearer <token>`, and anything else gets a 401. Required: the server refuses to start without one of at least 32 printable characters (e.g. `openssl rand -base64 32`, stored in Infisical / 1Password). The Studio dev proxy reads the same variable and adds the header, so the browser never holds it | none (required) |
-| `NOEMI_STUDIO_MAX_ARENA_RUNS` | Arena runs kept in `arena.jsonl`, oldest dropped first; the scoreboard totals these | `500` |
-| `NOEMI_PRICE_TABLE` | JSON price overrides, `{"<model id>":{"inputPerMTok":2,"outputPerMTok":6}}` (see [Cost](#cost-arena-history-spending-cap-and-throttle)) | the built-in table |
-| `NOEMI_DAILY_SPEND_CAP_USD` | Daily USD cap for `/api/run` and `/api/arena`. Unset means no cap | none |
-| `NOEMI_SPEND_TIMEZONE` | IANA time zone that decides when the spending day changes | `UTC` |
-| `NOEMI_THROTTLE_MAX_REQUESTS` | Runs and Arena runs allowed per window across the server; `0` turns it off | `30` |
-| `NOEMI_THROTTLE_WINDOW_MS` | Throttle window | `60000` |
-| `NOEMI_REPO_ROOT` | Root that `skills/` and `mcp-protocols/` resolve against. Use an absolute path; a relative one resolves against the current directory. Not a secret | this clone's root |
+
+Loader, resolution, Studio and cost settings are listed in their own sections below.
 
 A 401 from the gateway means the virtual key is missing or invalid; a 403 means
 the model is not allowed on the key or its budget / rate limit is spent. Both
 fail closed. Ask your NewPush contact about keys, models, and limits.
-
-Failure handling, in order:
-
-1. **Up front, before any provider runs.** Every name in `[preferred, ...fallbacks]`
-   must be a known provider (`PROVIDER`), and every live provider in that chain
-   must have valid gateway config (under `--runtime mastra` this includes the model id): key set, `AI_GW_BASE_URL` an https URL (http
-   only for localhost), timeouts and retry settings whole numbers
-   (`PROVIDER_CONFIG`). A typo in a fallback no longer waits for the preferred
-   provider to fail. Repeated names run once.
-2. **Retry on the same provider.** 429, 5xx, and network failures retry with
-   exponential backoff (`withGatewayRetry` in `src/providers/gateway.js`). Timeouts are not retried.
-3. **Fall back.** Once retries are spent, or on a timeout, the next provider runs.
-4. **Fail closed.** 4xx, config errors, and `PROVIDER_EMPTY` (a blocked prompt, a
-   safety/recitation/content filter stop, or an empty answer) never fall back.
-
-All live providers send the same system prompt (`src/providers/prompt.js`) with the
-persona's Refusal Criteria copied verbatim: Gemini as `systemInstruction`, xAI and
-the Mastra runtime as the `system` message. The user prompt is never mixed into it.
 
 Provider names for `--provider`, `NOEMI_PREFERRED_PROVIDER` and
 `NOEMI_FALLBACK_PROVIDERS` are `mock`, `gemini` and `xai`. `mastra` is a runtime, not a provider name, and is
 rejected as one (`PROVIDER`); see [Runtimes](#runtimes). `xai` is the
 provider name used in `docs/model-routing.json`; `grok` is not an alias. (That
 file calls Google's provider `google`; this package's name for it is `gemini`.)
+
+All live providers send the same system prompt (`src/providers/prompt.js`) with the
+persona's Refusal Criteria copied verbatim: Gemini as `systemInstruction`, xAI and
+the Mastra runtime as the `system` message. The user prompt is never mixed into it.
+
+### Failure handling
+
+This is the one place these rules are written down; the runtimes, Studio and the
+Arena all follow them (the Arena never falls back, see [Arena](#arena)). In order:
+
+1. **Up front, before any provider runs.** Every name in `[preferred, ...fallbacks]`
+   must be a known provider (`PROVIDER`), and every live provider in that chain
+   must have valid gateway config (under `--runtime mastra` this includes the model id): key set, `AI_GW_BASE_URL` an https URL (http
+   only for localhost), timeouts and retry settings whole numbers
+   (`PROVIDER_CONFIG`). A typo in a fallback does not wait for the preferred
+   provider to fail. Repeated names run once.
+2. **Retry on the same provider.** 429, 5xx, and network failures retry with
+   exponential backoff (`withGatewayRetry` in `src/providers/gateway.js`). Timeouts are not retried.
+3. **Fall back.** Once retries are spent, or on a timeout, the next provider runs.
+4. **Fail closed.** A missing key, any other 4xx, config errors, and `PROVIDER_EMPTY` (a blocked prompt, a
+   safety/recitation/content filter stop, or an empty answer) never fall back.
+   Misconfiguration should be loud, not hidden by another provider.
+
+`run.provider` names the provider that actually answered, and the stderr audit
+record's `risks` lists what failed first.
 
 ## Runtimes
 
@@ -128,12 +117,11 @@ direct, even with `--runtime mastra`.
 The persona's Refusal Criteria are the agent's instructions, copied verbatim; the
 runtime refuses to build an agent for an IR that has none (`MISSING_REFUSAL`).
 
-The runtime adds no failure rules of its own: the chosen provider's rules apply
-unchanged (same retry policy `AI_GW_MAX_RETRIES` / `AI_GW_RETRY_BASE_MS`; 429 / 5xx /
-network failure / timeout fall back; 4xx, bad config and `PROVIDER_EMPTY` fail
-closed). Mastra reports those failures differently from the hand-rolled providers (it
-can resolve successfully with empty text or `finishReason: "aborted"`), so the runtime
-translates them; ARCHITECTURE.md ("Mastra runtime") has the spike findings.
+The runtime adds no failure rules of its own: [Failure handling](#failure-handling)
+applies unchanged, including the retry settings. Mastra reports failures differently
+from the hand-rolled providers (it can resolve successfully with empty text or
+`finishReason: "aborted"`), so the runtime translates them; ARCHITECTURE.md ("Mastra
+runtime") has the spike findings.
 
 Successful runs report both layers: `run.provider` is the model provider and
 `run.runtime` is `direct` or `mastra`. The audit record's `actions` read
@@ -143,9 +131,10 @@ Successful runs report both layers: `run.provider` is the model provider and
 imported lazily, so direct runs never load it. It must never be added to the
 repository root `package.json`.
 
-The runtime does not read skill or MCP *content* yet; `resolved` proves the files
-exist and the persona's `Skills:` line names them. Reading them is Sprint 4+ and
-must re-check containment at read time (ARCHITECTURE.md, Resolution).
+The runtime does not read skill or MCP *content*; `resolved` proves the files
+exist and the persona's `Skills:` line names them. Loading content was not part of
+Sprints 1–5 and is not scheduled. Whatever adds it must re-check containment at
+read time (ARCHITECTURE.md, Resolution).
 
 ## Loaders
 
@@ -170,6 +159,40 @@ are matched against strict patterns before a URL is built. **The layout is our
 assumption** (the public repo addressed by release tag); it lives in one function,
 `registryUrl()`, so changing it is a one-line edit.
 
+| Variable | Purpose | Default |
+|---|---|---|
+| `NOEMI_HTTP_ALLOWED_HOSTS` | Comma-separated host allowlist for http(s) and registry personas. Empty means any https host. The Studio server requires it | none |
+| `NOEMI_LOADER_TIMEOUT_MS` | Timeout for fetching a remote persona | `10000` |
+| `NOEMI_LOADER_MAX_BYTES` | Size cap for a remote persona (and for Markdown pasted into Studio) | `262144` |
+| `NOEMI_REGISTRY_URL` | Registry base URL | `https://raw.githubusercontent.com/project-noemi/agents` |
+| `NOEMI_REGISTRY_VERSION` | Version used when a registry ref has no `@version` | `main` |
+
+## Skill and MCP resolution
+
+After validation, every `**Skill:**` and `**MCP:**` ref must point at a real file,
+or the compile fails closed at `stage: "resolve"` before any provider runs. All
+bad refs are reported together.
+
+- `category/name` (or `skills/category/name.md`) maps to `skills/{category}/{name}.md`.
+- An MCP id maps to `mcp-protocols/{id}.md`, then `.json`. An explicit `.md` or `.json` in the ref is honored.
+- Refs that land on the same file are listed once. Where the filesystem reports the on-disk case (Windows), a name that matches only by case does not count.
+- The success payload carries `resolved` beside `ir`, with repo-relative paths.
+- `NOEMI_REPO_ROOT` sets the root that `skills/` and `mcp-protocols/` resolve against
+  (default: this clone's root). Use an absolute path; a relative one resolves against
+  the current directory. It is not a secret.
+
+| Code | Meaning |
+|---|---|
+| `BAD_SLUG` | Not a lowercase-hyphen `category/name` (skills) or `id` (MCP). Blocks `..`, `\`, absolute paths |
+| `UNRESOLVED_SKILL` / `UNRESOLVED_MCP` | Well-formed, but no file there |
+| `PATH_ESCAPE` | The file leads outside `skills/` or `mcp-protocols/`, or that folder leads outside the repo root |
+| `RESOLVE_ROOT` | The configured repo root does not exist |
+| `RESOLVE_FS` | Any other filesystem error; the message carries only the error code |
+
+Error messages never contain a filesystem path. Each error's `path` field holds the
+persona's own ref (for example `../../../etc/passwd`), not a location on disk.
+`skills-dist/` is not consulted yet (see ARCHITECTURE.md).
+
 ## Studio server
 
 `src/server.js` connects NoéMI Studio (`studio/`) to the compiler. It is
@@ -177,14 +200,14 @@ assumption** (the public repo addressed by release tag); it lives in one functio
 `studio/src/api/types.ts`.
 
 ```bash
-# Offline: print a throwaway token, then export it. This one shell runs both
-# processes, so they share it.
-openssl rand -hex 32
-export NOEMI_STUDIO_TOKEN=<the value printed above>
+# Offline. The token is a throwaway that lives only in this shell, which runs
+# both processes so they share it.
+export NOEMI_STUDIO_TOKEN="$(openssl rand -hex 32)"
 NOEMI_HTTP_ALLOWED_HOSTS=raw.githubusercontent.com npm run studio &
-cd studio && VITE_STUDIO_BACKEND=http npm run dev
+cd studio && npm ci && VITE_STUDIO_BACKEND=http npm run dev
 
-# Live providers: run each command under your secrets manager instead.
+# Live providers: run each command under your secrets manager instead, with the
+# token stored there too.
 # infisical run --env=dev -- env NOEMI_HTTP_ALLOWED_HOSTS=raw.githubusercontent.com npm run studio
 ```
 
@@ -201,7 +224,7 @@ cd studio && VITE_STUDIO_BACKEND=http npm run dev
 | `PUT /api/blueprints/:id` | `{ name, markdown }` | The updated blueprint |
 | `PATCH /api/blueprints/:id` | `{ name }` | Rename; the Markdown is kept |
 | `DELETE /api/blueprints/:id` | | 204 |
-| `POST /api/arena` | `{ blueprintId, prompt }` | `text/event-stream`: one blueprint run on every provider (events in `studio/README.md`) |
+| `POST /api/arena` | `{ blueprintId, prompt }` | `text/event-stream`, see [Arena](#arena) |
 | `GET /api/arena/runs[?limit=N]` | | Arena history, newest first |
 | `GET /api/arena/scoreboard` | | One row per provider, totalled over the saved Arena runs |
 
@@ -215,6 +238,13 @@ over to the next one only until its first token: after that the run ends with
 
 - **Allowlist first.** The server refuses to start unless `NOEMI_HTTP_ALLOWED_HOSTS`
   lists at least one host. The registry's host must be on it too.
+- **Token.** The server refuses to start without `NOEMI_STUDIO_TOKEN` (at least 32
+  printable characters, no spaces). Every route but `/api/health` returns 401 without
+  `Authorization: Bearer <token>`. The Vite proxy adds the header on the server side,
+  so the browser never holds the token. This is a shared token, not user login;
+  Casdoor is still the long-term answer (AGENTS.md, Management API Security). Outside
+  a throwaway demo, store it in Infisical or 1Password and inject it like any other
+  secret; never write it to a file.
 - **Keys stay here.** `AI_GW_API_KEY` is read only by this process. No response
   carries it, and unexpected errors return a fixed message instead of the exception.
 - **Audit.** Each request writes one JSON record to stderr. Pasted text is logged
@@ -229,59 +259,102 @@ over to the next one only until its first token: after that the run ends with
   used as a file name, so a name like `../../x` is only text. Any other id is a 404
   before a file is touched. Links in the folder are ignored, and writes are atomic.
 - **Run history.** `/api/run` adds one row to `runs.jsonl`: provider, runtime, model,
-  duration, tokens, outcome (`ok`, `fallback`, `error`) and error codes. It never
+  duration, tokens, cost, outcome (`ok`, `fallback`, `error`) and error codes. It never
   stores the prompt, persona text, output or error messages. History is best
   effort: an unwritable folder does not fail a run. `data/` is plain local files, so
   back it up or point `NOEMI_STUDIO_DATA_DIR` somewhere that is.
-- **Token.** The server refuses to start without `NOEMI_STUDIO_TOKEN`. Every route
-  but `/api/health` returns 401 without `Authorization: Bearer <token>`. The Vite
-  proxy adds the header on the server side, so the browser never holds the token.
-  This is a shared token, not user login; Casdoor is still the long-term answer
-  (AGENTS.md, Management API Security). Inject it like any other secret, and do not
-  write it to a file.
-- **Rate limits.** Requests over `NOEMI_STUDIO_RATE_LIMIT` or runs over
-  `NOEMI_STUDIO_RUN_RATE_LIMIT` in a minute get 429 with `Retry-After`. The counts are
-  for the whole server and hold no client data. `/api/health` is not limited.
+- **Limits.** Request rate limits, a run throttle and a daily spending cap guard the
+  server and the gateway budget; see [Cost and limits](#cost-and-limits).
 
-## Skill and MCP resolution
+| Variable | Purpose | Default |
+|---|---|---|
+| `NOEMI_STUDIO_TOKEN` | **Secret.** Shared bearer token for every route except `GET /api/health`. Required; generate with e.g. `openssl rand -base64 32` | none (required) |
+| `NOEMI_STUDIO_HOST` | Address the server binds to | `127.0.0.1` |
+| `NOEMI_STUDIO_PORT` | Server port (the Studio dev proxy expects `8787`; point it elsewhere with `STUDIO_API_URL`) | `8787` |
+| `NOEMI_STUDIO_ORIGIN` | Single CORS origin allowed to call the server. Unset means same-origin only (the Vite proxy) | none |
+| `NOEMI_STUDIO_MAX_BODY_BYTES` | Request body cap | `524288` |
+| `NOEMI_STUDIO_DATA_DIR` | The one folder for saved blueprints, run history, Arena runs and the spend ledger. Created on first use, git-ignored | `data/` in this package |
+| `NOEMI_STUDIO_MAX_BLUEPRINTS` | Most blueprints that can be saved | `200` |
+| `NOEMI_STUDIO_MAX_RUNS` | Run-history rows kept, oldest dropped first | `500` |
+| `NOEMI_STUDIO_MAX_ARENA_RUNS` | Arena runs kept in `arena.jsonl`, oldest dropped first; the scoreboard totals these | `500` |
 
-After validation, every `**Skill:**` and `**MCP:**` ref must point at a real file,
-or the compile fails closed at `stage: "resolve"` before any provider runs. All
-bad refs are reported together.
+## Arena
 
-- `category/name` (or `skills/category/name.md`) maps to `skills/{category}/{name}.md`.
-- An MCP id maps to `mcp-protocols/{id}.md`, then `.json`. An explicit `.md` or `.json` in the ref is honored.
-- Refs that land on the same file are listed once. Where the filesystem reports the on-disk case (Windows), a name that matches only by case does not count.
-- The success payload carries `resolved` beside `ir`, with repo-relative paths.
+The Arena runs one saved blueprint and one prompt on every provider (`mock`,
+`gemini`, `xai`) at the same time and shows the answers side by side, with tokens,
+latency and cost for each. It is the Studio's Arena page, backed by
+`POST /api/arena` (`src/arena.js`).
 
-| Code | Meaning |
-|---|---|
-| `BAD_SLUG` | Not a lowercase-hyphen `category/name` (skills) or `id` (MCP). Blocks `..`, `\`, absolute paths |
-| `UNRESOLVED_SKILL` / `UNRESOLVED_MCP` | Well-formed, but no file there |
-| `PATH_ESCAPE` | The file leads outside `skills/` or `mcp-protocols/`, or that folder leads outside the repo root |
-| `RESOLVE_ROOT` | The configured repo root does not exist |
-| `RESOLVE_FS` | Any other filesystem error; the message carries only the error code |
+To use it, start the Studio server and the Studio as in [Studio server](#studio-server),
+save a blueprint on the Studio page, then open the Arena page, pick the blueprint,
+enter a prompt and run it. For live answers, start the server under
+`infisical run` / `op run` so it has `AI_GW_API_KEY`.
 
-Error messages never contain a filesystem path. `skills-dist/` is not consulted yet
-(see ARCHITECTURE.md).
+- **No fallback.** A provider that fails is recorded as failed, with error codes and a
+  fixed message, and the others carry on. Replacing it with another provider would
+  defeat the comparison. Offline, `gemini` and `xai` show as failed because they have
+  no key; that is the expected result.
+- **Saved blueprints only.** The Markdown comes from the saved blueprint, never from
+  the request.
+- **History and scoreboard.** Each finished Arena run adds one line to `arena.jsonl`
+  in the data folder (provider, model, latency, tokens, cost, error codes; never the
+  prompt or any text). `GET /api/arena/runs[?limit=N]` lists them, newest first, and
+  `GET /api/arena/scoreboard` returns one row per provider totalled over the runs
+  still kept (`NOEMI_STUDIO_MAX_ARENA_RUNS`).
 
-## Fallback behaviour
+The event stream and the scoreboard row shape are in
+[studio/README.md](studio/README.md#arena-routes).
 
-Moves to the next provider on: HTTP 429, HTTP 5xx, network failure, timeout.
-Fails immediately on: a missing key, any other 4xx, an unknown provider
-anywhere in the chain (checked before the first one runs). Misconfiguration should be loud, not hidden by another provider.
-`run.provider` names the provider that actually answered, and the stderr audit
-record's `risks` lists what failed first.
+## Cost and limits
 
-## Status
+**Cost.** Every answer's `usage.costUsd` is worked out from a price table: USD per
+million tokens, keyed by model id (a `vendor/` prefix is ignored). The table is
+`DEFAULT_PRICES` in `src/config.js`, and `NOEMI_PRICE_TABLE` replaces entries without
+a code change. It ships with the mock (free) and the two default live models,
+`gemini-3.8-flash` ($0.75 in / $3.75 out) and `grok-4.6` ($2 in / $6 out); if you set
+`GEMINI_MODEL` or `XAI_MODEL` to something else, add that model.
 
-| Sprint | State |
-|---|---|
-| 1 | Parse, validate, mock provider |
-| 2 | Config-driven selection, Gemini + xAI (Grok), fallback |
-| 3 | Skill/MCP resolution, Mastra runtime (`--runtime mastra`), HTTP + registry loaders |
-| 4 | Studio. See REQUIREMENTS.md |
-| 5 | Arena. See REQUIREMENTS.md |
+- Rates are one flat figure per model: no cached-input discount, no higher xAI rate
+  above 200K-token prompts. Gemini 3.8 Flash's introductory price doubles on 2027-01-01.
+- A live model with no entry costs 0 on the scoreboard, and is refused while a
+  spending cap is set.
+- A run that fails after it has started streaming was still billed by the provider,
+  which reports no usage on failure. The compiler estimates it at about 4 characters
+  per token, counting the whole persona as input, and marks it `usage.estimated: true`.
+  The estimate leans high on purpose. That cost goes into the spend ledger and the
+  failed Arena row. A run that fails before any output is not charged.
+
+**Daily spending cap.** Cost from `/api/run` and `/api/arena` is added to
+`spend.json` in the data folder. Once today's total reaches `NOEMI_DAILY_SPEND_CAP_USD`,
+both routes answer 429 until the day changes. The cap is checked before a run starts
+and the cost added after it ends, so a run, or several at once, can end slightly over
+it. A damaged `spend.json` makes these routes fail (500) rather than count as zero.
+
+**Rate limits and throttle.** The server keeps three counters, all for the whole
+server because Studio has one shared token and no per-user key. None stores client
+data, and all three reset when the server restarts. Over any of them the answer is
+429 with `Retry-After`.
+
+- Every request except `/api/health` counts against `NOEMI_STUDIO_RATE_LIMIT` per
+  fixed minute.
+- `/api/run` and `/api/arena` also count against `NOEMI_STUDIO_RUN_RATE_LIMIT` per
+  fixed minute, **and** against the throttle: `NOEMI_THROTTLE_MAX_REQUESTS` in any
+  sliding `NOEMI_THROTTLE_WINDOW_MS`.
+
+A run must pass both run counters. With the defaults (20 per minute against 30 per
+60 seconds) the run rate limit always trips first, so the throttle only matters once
+you give it a longer window, for example `NOEMI_THROTTLE_MAX_REQUESTS=200` with
+`NOEMI_THROTTLE_WINDOW_MS=3600000` for an hourly ceiling.
+
+| Variable | Purpose | Default |
+|---|---|---|
+| `NOEMI_PRICE_TABLE` | JSON price overrides, `{"<model id>":{"inputPerMTok":2,"outputPerMTok":6}}` | the built-in table |
+| `NOEMI_DAILY_SPEND_CAP_USD` | Daily USD cap for `/api/run` and `/api/arena`. Unset means no cap | none |
+| `NOEMI_SPEND_TIMEZONE` | IANA time zone (e.g. `America/Denver`) that decides when the spending day changes | `UTC` |
+| `NOEMI_STUDIO_RATE_LIMIT` | Requests per fixed minute, all routes but `/api/health` | `120` |
+| `NOEMI_STUDIO_RUN_RATE_LIMIT` | Runs and Arena runs per fixed minute | `20` |
+| `NOEMI_THROTTLE_MAX_REQUESTS` | Runs and Arena runs per sliding window; `0` turns the throttle off | `30` |
+| `NOEMI_THROTTLE_WINDOW_MS` | Throttle window | `60000` |
 
 ## Testing without the network
 
@@ -295,24 +368,25 @@ reproduces the Sprint 3 spike on its own.
 Tests pass `repoRoot: fixtures/`, so they do not depend on `NOEMI_REPO_ROOT` or on
 this clone's real `skills/`. The CLI tests clear the variable and cover the default root.
 
+## Status
+
+| Sprint | State |
+|---|---|
+| 1 | Parse, validate, mock provider |
+| 2 | Config-driven selection, Gemini + xAI (Grok), fallback |
+| 3 | Skill/MCP resolution, Mastra runtime (`--runtime mastra`), HTTP + registry loaders |
+| 4 | Studio: author, save, run, stream |
+| 5 | Arena, run history, cost, spending cap and throttle |
+
 ## Why it lives here
 
 `tools/` already hosts runnable Node packages (`executive-assistant/`, `roi/`) next to the spec library. This package follows that convention with its own `package.json`, so root `npm run validate` stays a spec-only gate.
 
-## Requirements and architecture
+## Related documents
 
-- [REQUIREMENTS.md](REQUIREMENTS.md) — Field Session requirements (proposal intent + 1 Sep 2026 amendments)
-- [ARCHITECTURE.md](ARCHITECTURE.md) — pipeline and IR
-- [DEMO.md](DEMO.md) — offline demo script
-- [AGENTS.md](AGENTS.md) — secrets, loop, and package contract
-- [GIT-WORKFLOW.md](GIT-WORKFLOW.md) — branch map, staying up to date, and opening PRs
-
-### Cost, Arena history, spending cap and throttle
-
-**Cost.** Every answer's `usage.costUsd` is worked out from a price table: USD per million tokens, keyed by model id (a `vendor/` prefix is ignored). The table is `DEFAULT_PRICES` in `src/config.js`, and `NOEMI_PRICE_TABLE` (JSON, `{"<model id>":{"inputPerMTok":0.3,"outputPerMTok":2.5}}`) replaces entries without a code change. It ships with the mock (free) and the two default live models, `gemini-3.8-flash` ($0.75 in / $3.75 out) and `grok-4.6` ($2 in / $6 out); if you set `GEMINI_MODEL` or `XAI_MODEL` to something else, add that model. Rates are one flat figure per model (no cached-input discount, no higher xAI rate above 200K-token prompts), and Gemini 3.8 Flash's introductory price doubles on 2027-01-01. A live model with no entry costs 0 on the scoreboard, and is refused while a spending cap is set. A run that fails after it has started streaming was still billed by the provider, which reports no usage on failure. So the compiler estimates it at about 4 characters per token, counting the whole persona as input, and marks it `usage.estimated: true`. That cost goes into the spend ledger and the failed Arena row. The estimate leans high on purpose. A run that fails before any output is not charged.
-
-**Arena history and scoreboard.** Each finished Arena run adds one line to `arena.jsonl` in the data folder (provider, model, latency, tokens, cost, error codes; never the prompt or any text). `GET /api/arena/runs[?limit=N]` lists them, newest first, and `GET /api/arena/scoreboard` returns one row per provider totalled over the saved runs. The newest `NOEMI_STUDIO_MAX_ARENA_RUNS` (default 500) are kept, so totals cover those. `/api/runs` rows carry `costUsd` too.
-
-**Daily spending cap.** `NOEMI_DAILY_SPEND_CAP_USD` (unset = no cap). Cost from `/api/run` and `/api/arena` is added to `spend.json` in the data folder; once today's total reaches the cap, both routes answer 429 until the day changes. The day is a calendar day in `NOEMI_SPEND_TIMEZONE` (an IANA name such as `America/Denver`; default `UTC`). The cap is checked before a run starts and the cost added after it ends, so a run, or several at once, can end slightly over it. A damaged `spend.json` makes these routes fail (500) rather than count as zero.
-
-**Throttle.** `/api/run` and `/api/arena` allow `NOEMI_THROTTLE_MAX_REQUESTS` requests (default 30, `0` = off) per `NOEMI_THROTTLE_WINDOW_MS` (default 60000) across the whole server, because Studio has one shared token and no per-user key. Over the limit: 429 with `Retry-After`. The count is in memory and resets when the server restarts.
+- [REQUIREMENTS.md](REQUIREMENTS.md): Field Session requirements (proposal intent + 1 Sep 2026 amendments)
+- [ARCHITECTURE.md](ARCHITECTURE.md): pipeline, IR and design decisions
+- [DEMO.md](DEMO.md): offline demo script
+- [studio/README.md](studio/README.md): the Studio front end and the Arena event stream
+- [AGENTS.md](AGENTS.md): secrets, loop, and package contract
+- [GIT-WORKFLOW.md](GIT-WORKFLOW.md): branch map, staying up to date, and opening PRs

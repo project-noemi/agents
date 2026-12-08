@@ -433,7 +433,9 @@ jobs:
           GEMINI_REVIEW_MODEL: ${{ vars.GEMINI_REVIEW_MODEL || 'auto' }}
           GEMINI_ALLOW_PREVIEW: ${{ vars.GEMINI_ALLOW_PREVIEW || '1' }}
           GEMINI_PREFER_PREVIEW_PRO: ${{ vars.GEMINI_PREFER_PREVIEW_PRO || '1' }}
-          REVIEW_TOOLING_REF: ${{ inputs.tooling-ref || 'develop' }}
+          # Same default as the tooling checkout above, so a sentinel spec
+          # fetched over the API comes from the ref the scripts came from.
+          REVIEW_TOOLING_REF: ${{ inputs.tooling-ref || 'main' }}
           # Override allowlist (docs/AI_REVIEW_OVERRIDE.md). Resolved in the
           # caller's context, so set it at org or repo level. Empty: no
           # override is honored. Passed as an argument, not env, so the
@@ -537,17 +539,23 @@ jobs:
           REVIEWS=$(gh api "repos/${{ github.repository }}/pulls/${PR_NUMBER}/reviews" \
             --jq '[.[] | select(.state == "APPROVED") | {id: .id, user: .user.login}]')
           
+          # The loop reads from process substitution, not a pipe: a piped
+          # `while` runs in a subshell and its DISMISSED count is lost. Only a
+          # dismissal the API accepted is counted.
           DISMISSED=0
-          echo "$REVIEWS" | jq -c '.[]' | while read -r review; do
-            REVIEW_ID=$(echo "$review" | jq -r '.id')
-            USER=$(echo "$review" | jq -r '.user')
-            gh api --method PUT \
+          while read -r review; do
+            REVIEW_ID=$(jq -r '.id' <<< "$review")
+            USER=$(jq -r '.user' <<< "$review")
+            if gh api --method PUT \
               "repos/${{ github.repository }}/pulls/${PR_NUMBER}/reviews/${REVIEW_ID}/dismissals" \
               -f message="Advisory AI review found ${BLOCKING_COUNT} blocking finding(s) (critical or high severity) after this approval. Please review the advisory AI review comment and re-approve when findings are addressed or accepted. See docs/AI_REVIEW_GOVERNANCE.md" \
-              -f event=DISMISS || true
-            echo "Dismissed approval from ${USER} (review ${REVIEW_ID})"
-            DISMISSED=$((DISMISSED + 1))
-          done
+              -f event=DISMISS > /dev/null; then
+              echo "Dismissed approval from ${USER} (review ${REVIEW_ID})"
+              DISMISSED=$((DISMISSED + 1))
+            else
+              echo "::warning title=Dismissal failed::Could not dismiss the approval from ${USER} (review ${REVIEW_ID})."
+            fi
+          done < <(jq -c '.[]' <<< "$REVIEWS")
           
           if (( DISMISSED > 0 )); then
             echo "::warning title=Approvals dismissed::Dismissed ${DISMISSED} approval(s) due to ${BLOCKING_COUNT} blocking finding(s). Re-approve after reviewing advisory."

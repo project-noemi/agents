@@ -1,16 +1,19 @@
 /**
  * Shared utility for building agent context from a Blueprint IR.
- * All providers must include the same persona sections to ensure
- * rules, constraints, and refusal criteria reach the runtime.
+ * All providers send this as the system context, so every rule the persona
+ * states must reach the runtime here. REQUIREMENTS.md: "The runtime must
+ * honor them, not strip them."
+ *
+ * Carried in full: Role, Rules & Constraints (its own text and every ###
+ * subsection, Refusal Criteria included), and Boundaries (its own text and
+ * every ### subsection). Empty text is left out.
  *
  * @param {import("../ir.js").BlueprintIR} ir
  * @returns {string}
  */
 export function buildAgentContext(ir) {
-  const role = (ir.sections.Role ?? "").split("\n")[0];
-  const rules = ir.sections["Rules & Constraints"] ?? "";
-  const subsections = ir.sections["Rules & Constraints:subsections"];
-  const refusal = subsections?.["Refusal Criteria"] ?? "";
+  const sections = ir.sections;
+  const role = (sections.Role ?? "").trim();
 
   const parts = [
     `You are compiling and running the NoéMI persona "${ir.title}".`,
@@ -18,13 +21,22 @@ export function buildAgentContext(ir) {
     `Skills: ${ir.skills.join(", ") || "(none)"}`,
   ];
 
-  if (rules) {
-    parts.push(`Rules & Constraints: ${rules}`);
-  }
-
-  if (refusal) {
-    parts.push(`Refusal Criteria: ${refusal}`);
+  for (const heading of ["Rules & Constraints", "Boundaries"]) {
+    pushText(parts, heading, sections[heading]);
+    const subsections = sections[`${heading}:subsections`];
+    if (subsections && typeof subsections === "object") {
+      for (const [name, text] of Object.entries(subsections)) {
+        pushText(parts, name, text);
+      }
+    }
   }
 
   return parts.join("\n");
+}
+
+function pushText(parts, label, text) {
+  const body = typeof text === "string" ? text.trim() : "";
+  if (body) {
+    parts.push(`${label}: ${body}`);
+  }
 }

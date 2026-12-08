@@ -1,0 +1,19 @@
+[
+  {
+    "number": "<E164_NUMBER_OMITTED>",
+    "createdAt": "2026-10-12T14:19:00.533Z",
+    "updatedAt": "2026-10-12T14:20:01.753Z",
+    "name": "NewPush Twilio Vapi Pilot",
+    "provider": "twilio",
+    "status": "active",
+    "smsEnabled": false
+  },
+  {
+    "number": "<E164_NUMBER_OMITTED>",
+    "createdAt": "2026-10-12T13:46:52.784Z",
+    "updatedAt": "2026-10-12T14:03:11.247Z",
+    "name": "NewPush Vapi Pilot",
+    "provider": "vapi",
+    "status": "active"
+  }
+]

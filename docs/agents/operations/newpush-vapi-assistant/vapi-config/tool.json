@@ -1,0 +1,390 @@
+[
+  {
+    "createdAt": "2026-10-21T10:56:38.147Z",
+    "updatedAt": "2026-10-21T10:56:38.147Z",
+    "type": "handoff",
+    "function": {
+      "name": "handoff_to_hungarian",
+      "description": "Silently continue this call in Hungarian. Call this immediately, as your whole turn, as soon as the caller chooses Hungarian or explicitly asks to switch to Hungarian. Never call it for English. Call it at most once per call.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "destination": {
+            "description": "Always <VAPI_ID_OMITTED>",
+            "type": "string",
+            "enum": [
+              "<VAPI_ID_OMITTED>"
+            ]
+          }
+        },
+        "required": [
+          "destination"
+        ]
+      }
+    },
+    "messages": [],
+    "destinations": [
+      {
+        "type": "assistant",
+        "description": "the caller chose Hungarian (or explicitly asked to switch to Hungarian)",
+        "contextEngineeringPlan": {
+          "type": "all"
+        }
+      }
+    ],
+    "latestVersion": "v1"
+  },
+  {
+    "createdAt": "2026-10-19T13:04:34.795Z",
+    "updatedAt": "2026-10-22T10:18:33.271Z",
+    "type": "function",
+    "function": {
+      "name": "lookup_autotask_ticket",
+      "strict": true,
+      "description": "Read-only check of an EXISTING NewPush support ticket. Use only when the caller asks about the status or progress of a ticket they already have. Pass the ticket number exactly as given (or \"Not provided\") and the caller's own full name exactly as spoken (or \"Not provided\"). The calling phone number is checked by the system; never ask for it. Call at most twice per call. Results: found_verified (share only the returned fields), not_verified (do not confirm or deny that any ticket exists; offer a new support request or a transfer), locked (do not try again; offer a new support request or a transfer).",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "bot_say": {
+            "description": "One brief hold phrase spoken before the tool runs, in the selected call language. Hungarian example: 'Egy pillanat, utánanézek'. English example: 'One moment, let me check'. No trailing punctuation. Never mention names, numbers or results.",
+            "type": "string"
+          },
+          "call_language": {
+            "description": "The selected call language: \"hu\" for Hungarian, \"en\" for English (use \"en\" if no language was selected).",
+            "type": "string",
+            "enum": [
+              "en",
+              "hu"
+            ]
+          },
+          "ticket_number": {
+            "description": "The ticket number exactly as the caller gave it, e.g. 'T20261019.0001' or the digits they read out. Use \"Not provided\" if the caller does not have it.",
+            "type": "string"
+          },
+          "caller_full_name": {
+            "description": "The caller's own full name (given name and family name) exactly as spoken, in the original language and order, or \"Not provided\" if the caller did not give it. Never a colleague's name.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ticket_number",
+          "caller_full_name",
+          "bot_say",
+          "call_language"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "messages": [
+      {
+        "type": "request-start",
+        "content": "",
+        "blocking": false
+      },
+      {
+        "type": "request-failed",
+        "content": "Sajnálom, jelenleg nem tudok utánanézni a bejelentéseknek.",
+        "conditions": [
+          {
+            "param": "call_language",
+            "value": "hu",
+            "operator": "eq"
+          }
+        ]
+      },
+      {
+        "type": "request-failed",
+        "content": "I'm sorry, I can't check tickets right now.",
+        "conditions": [
+          {
+            "param": "call_language",
+            "value": "en",
+            "operator": "eq"
+          }
+        ]
+      }
+    ],
+    "server": {
+      "url": "<BRIDGE_PUBLIC_URL>/vapi/tools",
+      "timeoutSeconds": 20,
+      "headers": {},
+      "staticIpAddressesEnabled": false
+    },
+    "async": false,
+    "latestVersion": "v14"
+  },
+  {
+    "createdAt": "2026-10-13T11:22:54.214Z",
+    "updatedAt": "2026-10-22T10:20:45.223Z",
+    "type": "function",
+    "function": {
+      "name": "create_autotask_ticket",
+      "strict": true,
+      "description": "Create exactly one Autotask support ticket for every phone call before the call ends. Use the information available from the conversation and do not skip ticket creation because some details are missing. For any unavailable parameter, use \"Not provided\". Do not repeatedly question the caller just to complete every field. Never call this tool more than once per call. Wait for the result and only claim success when the result confirms that the ticket was created.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "bot_say": {
+            "description": "One brief hold phrase spoken before the tool runs, in the selected call language. Hungarian example: 'Egy pillanat, utánanézek'. English example: 'One moment, let me check'. No trailing punctuation. Never mention names, numbers or results.",
+            "type": "string"
+          },
+          "urgency": {
+            "description": "Written in English. Only the business impact, affected users, and urgency the caller actually confirmed. Never invent impact. If only part was confirmed, write the confirmed part and \"impact on work not stated\" and/or \"number of affected users not stated\" for the missing part. Use \"Not provided\" if unavailable.",
+            "type": "string"
+          },
+          "caller_email": {
+            "description": "The caller's email address exactly as spoken, or \"Not provided\" if they declined, did not know, or were not asked. Optional. Never invent an address.",
+            "type": "string"
+          },
+          "company_name": {
+            "description": "The caller's company name exactly as spoken. Use \"Not provided\" if unavailable.",
+            "type": "string"
+          },
+          "call_language": {
+            "description": "The selected call language: \"hu\" for Hungarian, \"en\" for English (use \"en\" if no language was selected).",
+            "type": "string",
+            "enum": [
+              "en",
+              "hu"
+            ]
+          },
+          "customer_name": {
+            "description": "The caller's full name exactly as spoken (keep Hungarian names and accents). Use \"Not provided\" if unavailable.",
+            "type": "string"
+          },
+          "issue_summary": {
+            "description": "Written in English. A concise but complete English description of the reason for the call (keep product names and error messages as spoken). Do NOT put \"Caller language: …\" here; the selected language is already sent as call_language. Use \"Caller did not provide an issue\" if unavailable.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "customer_name",
+          "company_name",
+          "issue_summary",
+          "urgency",
+          "bot_say",
+          "call_language"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "messages": [
+      {
+        "type": "request-start",
+        "content": "",
+        "blocking": false
+      },
+      {
+        "type": "request-response-delayed",
+        "content": "Köszönöm türelmét, még rögzítem a bejelentését.",
+        "conditions": [
+          {
+            "param": "call_language",
+            "value": "hu",
+            "operator": "eq"
+          }
+        ],
+        "timingMilliseconds": 9000
+      },
+      {
+        "type": "request-response-delayed",
+        "content": "Thank you for waiting, I'm still recording your request.",
+        "conditions": [
+          {
+            "param": "call_language",
+            "value": "en",
+            "operator": "eq"
+          }
+        ],
+        "timingMilliseconds": 9000
+      },
+      {
+        "type": "request-failed",
+        "content": "Elnézést, most nem sikerült rögzítenem a kérését. Szeretné, ha most átkapcsolnám egy kollégámhoz?",
+        "conditions": [
+          {
+            "param": "call_language",
+            "value": "hu",
+            "operator": "eq"
+          }
+        ]
+      },
+      {
+        "type": "request-failed",
+        "content": "I'm sorry, I couldn't save your request just now. Would you like me to connect you to a colleague now?",
+        "conditions": [
+          {
+            "param": "call_language",
+            "value": "en",
+            "operator": "eq"
+          }
+        ]
+      }
+    ],
+    "server": {
+      "url": "<BRIDGE_PUBLIC_URL>/vapi/tools",
+      "timeoutSeconds": 20,
+      "headers": {},
+      "staticIpAddressesEnabled": false
+    },
+    "async": false,
+    "variableExtractionPlan": {
+      "schema": {
+        "type": "object",
+        "required": [],
+        "properties": {}
+      }
+    },
+    "latestVersion": "v26"
+  },
+  {
+    "createdAt": "2026-10-12T13:25:47.649Z",
+    "updatedAt": "2026-10-19T16:02:12.846Z",
+    "type": "transferCall",
+    "function": {
+      "name": "transfer_call_tool",
+      "description": "Transfer the caller to the configured NewPush test support contact only after the caller explicitly asks to speak with a human and clearly confirms the transfer. Use the warm-transfer workflow when available. Do not transfer ordinary support requests automatically. If the transfer fails or the support contact declines, return to the caller, apologize, and continue collecting information for the support team."
+    },
+    "messages": [
+      {
+        "type": "request-start",
+        "content": "",
+        "blocking": false
+      }
+    ],
+    "destinations": [
+      {
+        "type": "number",
+        "number": "<E164_NUMBER_OMITTED>",
+        "message": {
+          "type": "custom-message",
+          "contents": [
+            {
+              "text": "Please hold while I contact our test support representative. I’ll return if they are unavailable.",
+              "type": "text",
+              "language": "en"
+            },
+            {
+              "text": "Kérem, tartsa a vonalat, amíg kapcsolom a teszt ügyfélszolgálati munkatársunkat. Ha nem elérhető, visszatérek Önhöz.",
+              "type": "text",
+              "language": "hu"
+            }
+          ]
+        },
+        "callerId": "<E164_NUMBER_OMITTED>",
+        "description": "Viktor - Test Support. Use this destination only when the caller explicitly requests a human and confirms the transfer.",
+        "transferPlan": {
+          "mode": "warm-transfer-experimental",
+          "message": "This is a NewPush support handoff. Here is a brief summary.",
+          "sipVerb": "refer",
+          "summaryPlan": {
+            "enabled": true,
+            "messages": [
+              {
+                "role": "system",
+                "content": "<PROMPT_OMITTED: 339 chars; canonical text lives in newpush/virtual-support-assistant docs/vapi/current/>"
+              },
+              {
+                "role": "user",
+                "content": "<PROMPT_OMITTED: 41 chars; canonical text lives in newpush/virtual-support-assistant docs/vapi/current/>"
+              }
+            ],
+            "customLlmUrl": "",
+            "timeoutSeconds": 10,
+            "useAssistantLlm": true
+          },
+          "fallbackPlan": {
+            "message": {
+              "type": "custom-message",
+              "contents": [
+                {
+                  "text": "I'm sorry, no one is available right now. I'll continue helping you.",
+                  "type": "text",
+                  "language": "en"
+                },
+                {
+                  "text": "Sajnálom, jelenleg senki sem érhető el. Továbbra is szívesen segítek.",
+                  "type": "text",
+                  "language": "hu"
+                }
+              ]
+            },
+            "endCallEnabled": false
+          },
+          "transferAssistant": {
+            "model": {
+              "model": "gpt-4.1",
+              "messages": [
+                {
+                  "role": "system",
+                  "content": "<PROMPT_OMITTED: 339 chars; canonical text lives in newpush/virtual-support-assistant docs/vapi/current/>"
+                },
+                {
+                  "role": "user",
+                  "content": "<PROMPT_OMITTED: 41 chars; canonical text lives in newpush/virtual-support-assistant docs/vapi/current/>"
+                }
+              ],
+              "provider": "openai"
+            },
+            "firstMessageMode": "assistant-speaks-first-with-model-generated-message"
+          }
+        },
+        "numberE164CheckEnabled": true
+      }
+    ],
+    "latestVersion": "v9"
+  },
+  {
+    "createdAt": "2026-10-12T13:23:40.127Z",
+    "updatedAt": "2026-10-19T13:33:07.574Z",
+    "type": "endCall",
+    "function": {
+      "name": "end_call_tool",
+      "description": "End the call immediately when the caller confirms they need nothing else, explicitly asks to end the call, or the call must be terminated for safety. Before ending a normal support call, ensure Autotask ticket creation has already been attempted. The tool’s configured request-start message delivers the farewell, so call this tool without speaking a separate closing sentence and do not wait for another caller response.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "call_language": {
+            "description": "The selected call language: \"hu\" for Hungarian, \"en\" for English (use \"en\" if no language was selected).",
+            "type": "string",
+            "enum": [
+              "en",
+              "hu"
+            ]
+          }
+        },
+        "required": [
+          "call_language"
+        ]
+      }
+    },
+    "messages": [
+      {
+        "type": "request-start",
+        "content": "Köszönjük, hogy a NewPush-t hívta. Viszonthallásra.",
+        "blocking": true,
+        "conditions": [
+          {
+            "param": "call_language",
+            "value": "hu",
+            "operator": "eq"
+          }
+        ]
+      },
+      {
+        "type": "request-start",
+        "content": "Thank you for calling NewPush. Goodbye.",
+        "blocking": true,
+        "conditions": [
+          {
+            "param": "call_language",
+            "value": "en",
+            "operator": "eq"
+          }
+        ]
+      }
+    ],
+    "async": false,
+    "latestVersion": "v8"
+  }
+]

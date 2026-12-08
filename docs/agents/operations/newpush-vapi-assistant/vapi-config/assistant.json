@@ -1,0 +1,702 @@
+[
+  {
+    "name": "NewPush Virtual Support Assistant (HU)",
+    "voice": {
+      "model": "eleven_v4_turbo",
+      "speed": 1,
+      "style": 0,
+      "language": "hu",
+      "provider": "11labs",
+      "stability": 0.5,
+      "fallbackPlan": {
+        "voices": [
+          {
+            "model": "eleven_flash_v2_5",
+            "speed": 1,
+            "style": 0,
+            "language": "hu",
+            "provider": "11labs",
+            "stability": 0.5,
+            "similarityBoost": 0.8,
+            "useSpeakerBoost": true
+          }
+        ]
+      },
+      "similarityBoost": 0.8,
+      "useSpeakerBoost": true
+    },
+    "createdAt": "2026-10-21T10:56:28.827Z",
+    "updatedAt": "2026-10-22T10:21:00.982Z",
+    "model": {
+      "model": "gpt-4.1",
+      "messages": [
+        {
+          "role": "system",
+          "content": "<PROMPT_OMITTED: 23464 chars; canonical text lives in newpush/virtual-support-assistant docs/vapi/current/>"
+        }
+      ],
+      "provider": "openai",
+      "serviceTier": "fast",
+      "temperature": 0.2
+    },
+    "firstMessage": "",
+    "voicemailMessage": "Kérjük, hívjon vissza, amikor Önnek alkalmas.",
+    "endCallMessage": "Köszönjük, hogy a NewPush-t hívta. Viszonthallásra.",
+    "transcriber": {
+      "model": "stt-rt-v5",
+      "provider": "soniox",
+      "languages": [
+        "en",
+        "hu"
+      ],
+      "fallbackPlan": {
+        "autoFallback": {
+          "enabled": true
+        },
+        "transcribers": [
+          {
+            "model": "solaria-1",
+            "region": "eu-west",
+            "provider": "gladia",
+            "languages": [
+              "en",
+              "hu"
+            ],
+            "languageBehaviour": "manual",
+            "transcriptionHint": "NewPush, Autotask, VPN, cybersecurity"
+          }
+        ]
+      },
+      "contextGeneral": [
+        {
+          "key": "domain",
+          "value": "IT support and cybersecurity helpdesk phone calls"
+        },
+        {
+          "key": "organization",
+          "value": "NewPush"
+        },
+        {
+          "key": "ticket_numbers",
+          "value": "Autotask ticket numbers like T20261019.0017: letter T, date YYYYMMDD, dot, four digits"
+        }
+      ],
+      "customVocabulary": [
+        "NewPush",
+        "Autotask",
+        "VPN",
+        "cybersecurity"
+      ],
+      "maxEndpointDelayMs": 1000,
+      "endpointSensitivity": -0.3,
+      "languageHintsStrict": true,
+      "endpointLatencyAdjustmentLevel": 0
+    },
+    "serverMessages": [
+      "end-of-call-report"
+    ],
+    "maxDurationSeconds": 900,
+    "metadata": {
+      "role": "hungarian-handoff-target",
+      "managedVia": "NewPush Virtual Support Assistant Team Bot"
+    },
+    "backgroundSound": "off",
+    "firstMessageMode": "assistant-speaks-first-with-model-generated-message",
+    "analysisPlan": {
+      "minMessagesThreshold": 2,
+      "summaryPlan": {
+        "enabled": true,
+        "messages": [
+          {
+            "content": "<PROMPT_OMITTED: 260 chars; canonical text lives in newpush/virtual-support-assistant docs/vapi/current/>",
+            "role": "system"
+          },
+          {
+            "content": "<PROMPT_OMITTED: 41 chars; canonical text lives in newpush/virtual-support-assistant docs/vapi/current/>",
+            "role": "user"
+          }
+        ],
+        "timeoutSeconds": 10
+      },
+      "structuredDataPlan": {
+        "enabled": true,
+        "schema": {
+          "type": "object",
+          "required": [
+            "call_language",
+            "language_held",
+            "interruptions",
+            "call_intent",
+            "ticket_created",
+            "lookup_result",
+            "caller_sentiment_end"
+          ],
+          "properties": {
+            "call_intent": {
+              "type": "string",
+              "enum": [
+                "new_issue",
+                "status_inquiry",
+                "human_request",
+                "other",
+                "none"
+              ]
+            },
+            "call_language": {
+              "description": "Language chosen in the language-selection step",
+              "type": "string",
+              "enum": [
+                "en",
+                "hu",
+                "none"
+              ]
+            },
+            "interruptions": {
+              "description": "Times the assistant cut the caller off or answered a filler/hesitation",
+              "type": "integer"
+            },
+            "language_held": {
+              "description": "True if every assistant turn after selection was in the chosen language",
+              "type": "boolean"
+            },
+            "lookup_result": {
+              "type": "string",
+              "enum": [
+                "not_used",
+                "found_verified",
+                "not_verified",
+                "locked"
+              ]
+            },
+            "issue_category": {
+              "type": "string",
+              "enum": [
+                "email",
+                "network_vpn",
+                "hardware",
+                "account_access",
+                "security_incident",
+                "hosting_domain",
+                "billing",
+                "other",
+                "none"
+              ]
+            },
+            "ticket_created": {
+              "type": "boolean"
+            },
+            "transfer_completed": {
+              "type": "boolean"
+            },
+            "transfer_requested": {
+              "type": "boolean"
+            },
+            "caller_sentiment_end": {
+              "type": "string",
+              "enum": [
+                "positive",
+                "neutral",
+                "negative"
+              ]
+            },
+            "caller_repeat_requests": {
+              "description": "Times the caller had to repeat or the assistant said it didn't understand",
+              "type": "integer"
+            },
+            "english_lines_in_hungarian_call": {
+              "description": "Number of assistant lines in English during a Hungarian call",
+              "type": "integer"
+            }
+          }
+        },
+        "messages": [
+          {
+            "content": "<PROMPT_OMITTED: 189 chars; canonical text lives in newpush/virtual-support-assistant docs/vapi/current/>",
+            "role": "system"
+          },
+          {
+            "content": "<PROMPT_OMITTED: 99 chars; canonical text lives in newpush/virtual-support-assistant docs/vapi/current/>",
+            "role": "user"
+          }
+        ],
+        "timeoutSeconds": 10
+      },
+      "successEvaluationPlan": {
+        "enabled": true,
+        "rubric": "Checklist",
+        "messages": [
+          {
+            "content": "<PROMPT_OMITTED: 486 chars; canonical text lives in newpush/virtual-support-assistant docs/vapi/current/>",
+            "role": "system"
+          },
+          {
+            "content": "<PROMPT_OMITTED: 41 chars; canonical text lives in newpush/virtual-support-assistant docs/vapi/current/>",
+            "role": "user"
+          },
+          {
+            "content": "<PROMPT_OMITTED: 117 chars; canonical text lives in newpush/virtual-support-assistant docs/vapi/current/>",
+            "role": "user"
+          }
+        ],
+        "timeoutSeconds": 10
+      }
+    },
+    "startSpeakingPlan": {
+      "waitSeconds": 0.5,
+      "transcriptionEndpointingPlan": {
+        "onPunctuationSeconds": 0.7,
+        "onNoPunctuationSeconds": 1.8,
+        "onNumberSeconds": 1.5
+      },
+      "smartEndpointingPlan": {
+        "provider": "vapi"
+      }
+    },
+    "stopSpeakingPlan": {
+      "numWords": 2,
+      "backoffSeconds": 1,
+      "acknowledgementPhrases": [
+        "igen",
+        "aha",
+        "ühüm",
+        "mhm",
+        "persze",
+        "jó",
+        "oké",
+        "rendben",
+        "értem",
+        "öhm",
+        "hmm",
+        "yes",
+        "yeah",
+        "okay",
+        "ok",
+        "right",
+        "uh-huh",
+        "mm-hmm",
+        "sure",
+        "alright",
+        "got it"
+      ],
+      "interruptionPhrases": [
+        "stop",
+        "wait",
+        "no",
+        "hold",
+        "actually",
+        "nem",
+        "várjon",
+        "állj",
+        "de",
+        "pillanat",
+        "elnézést",
+        "bocsánat"
+      ]
+    },
+    "server": {
+      "url": "<BRIDGE_PUBLIC_URL>/vapi/tools",
+      "timeoutSeconds": 20,
+      "headers": {}
+    },
+    "hooks": [
+      {
+        "do": [
+          {
+            "type": "say",
+            "prompt": "<PROMPT_OMITTED: 413 chars>"
+          }
+        ],
+        "on": "customer.speech.timeout",
+        "name": "idle-checkin",
+        "options": {
+          "timeoutSeconds": 12,
+          "triggerMaxCount": 2,
+          "triggerResetMode": "onUserSpeech"
+        }
+      },
+      {
+        "do": [
+          {
+            "type": "say",
+            "prompt": "<PROMPT_OMITTED: 386 chars>"
+          },
+          {
+            "tool": {
+              "type": "endCall"
+            },
+            "type": "tool"
+          }
+        ],
+        "on": "customer.speech.timeout",
+        "name": "idle-goodbye",
+        "options": {
+          "timeoutSeconds": 35,
+          "triggerMaxCount": 1,
+          "triggerResetMode": "onUserSpeech"
+        }
+      }
+    ],
+    "compliancePlan": {
+      "hipaaEnabled": false,
+      "pciEnabled": false,
+      "zdrEnabled": false
+    },
+    "firstMessageInterruptionsEnabled": true,
+    "backgroundSpeechDenoisingPlan": {
+      "smartDenoisingPlan": {
+        "enabled": true
+      }
+    },
+    "latestVersion": "v4",
+    "isServerUrlSecretSet": false
+  },
+  {
+    "name": "NewPush Virtual Support Assistant",
+    "voice": {
+      "model": "eleven_multilingual_v2",
+      "speed": 1,
+      "style": 0,
+      "provider": "11labs",
+      "stability": 0.6,
+      "fallbackPlan": {
+        "voices": [
+          {
+            "model": "eleven_flash_v2_5",
+            "speed": 1,
+            "style": 0,
+            "provider": "11labs",
+            "stability": 0.6,
+            "similarityBoost": 0.8,
+            "useSpeakerBoost": true
+          }
+        ]
+      },
+      "similarityBoost": 0.8,
+      "useSpeakerBoost": true
+    },
+    "createdAt": "2026-10-12T13:11:28.102Z",
+    "updatedAt": "2026-10-22T10:21:02.131Z",
+    "model": {
+      "model": "gpt-4.1",
+      "messages": [
+        {
+          "role": "system",
+          "content": "<PROMPT_OMITTED: 23071 chars; canonical text lives in newpush/virtual-support-assistant docs/vapi/current/>"
+        }
+      ],
+      "provider": "openai",
+      "serviceTier": "fast",
+      "temperature": 0.2
+    },
+    "firstMessage": "Hello, thank you for calling NewPush support. Would you like to continue in English or Hungarian?",
+    "voicemailMessage": "Please call back when you're available. Kérjük, hívjon vissza, amikor Önnek alkalmas.",
+    "endCallMessage": "Thank you for calling NewPush. Goodbye. Köszönjük, hogy a NewPush-t hívta. Viszonthallásra.",
+    "transcriber": {
+      "model": "stt-rt-v5",
+      "provider": "soniox",
+      "languages": [
+        "en",
+        "hu"
+      ],
+      "fallbackPlan": {
+        "autoFallback": {
+          "enabled": true
+        },
+        "transcribers": [
+          {
+            "model": "solaria-1",
+            "region": "eu-west",
+            "provider": "gladia",
+            "languages": [
+              "en",
+              "hu"
+            ],
+            "languageBehaviour": "manual",
+            "transcriptionHint": "NewPush, Autotask, VPN, cybersecurity"
+          }
+        ]
+      },
+      "contextGeneral": [
+        {
+          "key": "domain",
+          "value": "IT support and cybersecurity helpdesk phone calls"
+        },
+        {
+          "key": "organization",
+          "value": "NewPush"
+        },
+        {
+          "key": "ticket_numbers",
+          "value": "Autotask ticket numbers like T20261019.0017: letter T, date YYYYMMDD, dot, four digits"
+        }
+      ],
+      "customVocabulary": [
+        "NewPush",
+        "Autotask",
+        "VPN",
+        "cybersecurity"
+      ],
+      "maxEndpointDelayMs": 1000,
+      "endpointSensitivity": -0.3,
+      "languageHintsStrict": true,
+      "endpointLatencyAdjustmentLevel": 0
+    },
+    "serverMessages": [
+      "end-of-call-report"
+    ],
+    "maxDurationSeconds": 900,
+    "metadata": {
+      "managedVia": "NewPush Virtual Support Assistant Team Bot"
+    },
+    "backgroundSound": "off",
+    "firstMessageMode": "assistant-speaks-first",
+    "analysisPlan": {
+      "minMessagesThreshold": 2,
+      "summaryPlan": {
+        "enabled": true,
+        "messages": [
+          {
+            "content": "<PROMPT_OMITTED: 260 chars; canonical text lives in newpush/virtual-support-assistant docs/vapi/current/>",
+            "role": "system"
+          },
+          {
+            "content": "<PROMPT_OMITTED: 41 chars; canonical text lives in newpush/virtual-support-assistant docs/vapi/current/>",
+            "role": "user"
+          }
+        ],
+        "timeoutSeconds": 10
+      },
+      "structuredDataPlan": {
+        "enabled": true,
+        "schema": {
+          "type": "object",
+          "required": [
+            "call_language",
+            "language_held",
+            "interruptions",
+            "call_intent",
+            "ticket_created",
+            "lookup_result",
+            "caller_sentiment_end"
+          ],
+          "properties": {
+            "call_intent": {
+              "type": "string",
+              "enum": [
+                "new_issue",
+                "status_inquiry",
+                "human_request",
+                "other",
+                "none"
+              ]
+            },
+            "call_language": {
+              "description": "Language chosen in the language-selection step",
+              "type": "string",
+              "enum": [
+                "en",
+                "hu",
+                "none"
+              ]
+            },
+            "interruptions": {
+              "description": "Times the assistant cut the caller off or answered a filler/hesitation",
+              "type": "integer"
+            },
+            "language_held": {
+              "description": "True if every assistant turn after selection was in the chosen language",
+              "type": "boolean"
+            },
+            "lookup_result": {
+              "type": "string",
+              "enum": [
+                "not_used",
+                "found_verified",
+                "not_verified",
+                "locked"
+              ]
+            },
+            "issue_category": {
+              "type": "string",
+              "enum": [
+                "email",
+                "network_vpn",
+                "hardware",
+                "account_access",
+                "security_incident",
+                "hosting_domain",
+                "billing",
+                "other",
+                "none"
+              ]
+            },
+            "ticket_created": {
+              "type": "boolean"
+            },
+            "transfer_completed": {
+              "type": "boolean"
+            },
+            "transfer_requested": {
+              "type": "boolean"
+            },
+            "caller_sentiment_end": {
+              "type": "string",
+              "enum": [
+                "positive",
+                "neutral",
+                "negative"
+              ]
+            },
+            "caller_repeat_requests": {
+              "description": "Times the caller had to repeat or the assistant said it didn't understand",
+              "type": "integer"
+            },
+            "english_lines_in_hungarian_call": {
+              "description": "Number of assistant lines in English during a Hungarian call",
+              "type": "integer"
+            }
+          }
+        },
+        "messages": [
+          {
+            "content": "<PROMPT_OMITTED: 189 chars; canonical text lives in newpush/virtual-support-assistant docs/vapi/current/>",
+            "role": "system"
+          },
+          {
+            "content": "<PROMPT_OMITTED: 99 chars; canonical text lives in newpush/virtual-support-assistant docs/vapi/current/>",
+            "role": "user"
+          }
+        ],
+        "timeoutSeconds": 10
+      },
+      "successEvaluationPlan": {
+        "enabled": true,
+        "rubric": "Checklist",
+        "messages": [
+          {
+            "content": "<PROMPT_OMITTED: 486 chars; canonical text lives in newpush/virtual-support-assistant docs/vapi/current/>",
+            "role": "system"
+          },
+          {
+            "content": "<PROMPT_OMITTED: 41 chars; canonical text lives in newpush/virtual-support-assistant docs/vapi/current/>",
+            "role": "user"
+          },
+          {
+            "content": "<PROMPT_OMITTED: 117 chars; canonical text lives in newpush/virtual-support-assistant docs/vapi/current/>",
+            "role": "user"
+          }
+        ],
+        "timeoutSeconds": 10
+      }
+    },
+    "backgroundDenoisingEnabled": false,
+    "startSpeakingPlan": {
+      "waitSeconds": 0.5,
+      "transcriptionEndpointingPlan": {
+        "onPunctuationSeconds": 0.7,
+        "onNoPunctuationSeconds": 1.8,
+        "onNumberSeconds": 1.5
+      },
+      "smartEndpointingPlan": {
+        "provider": "vapi"
+      }
+    },
+    "stopSpeakingPlan": {
+      "numWords": 2,
+      "backoffSeconds": 1,
+      "acknowledgementPhrases": [
+        "igen",
+        "aha",
+        "ühüm",
+        "mhm",
+        "persze",
+        "jó",
+        "oké",
+        "rendben",
+        "értem",
+        "öhm",
+        "hmm",
+        "yes",
+        "yeah",
+        "okay",
+        "ok",
+        "right",
+        "uh-huh",
+        "mm-hmm",
+        "sure",
+        "alright",
+        "got it"
+      ],
+      "interruptionPhrases": [
+        "stop",
+        "wait",
+        "no",
+        "hold",
+        "actually",
+        "nem",
+        "várjon",
+        "állj",
+        "de",
+        "pillanat",
+        "elnézést",
+        "bocsánat"
+      ]
+    },
+    "server": {
+      "url": "<BRIDGE_PUBLIC_URL>/vapi/tools",
+      "timeoutSeconds": 20,
+      "headers": {}
+    },
+    "hooks": [
+      {
+        "do": [
+          {
+            "type": "say",
+            "prompt": "<PROMPT_OMITTED: 413 chars>"
+          }
+        ],
+        "on": "customer.speech.timeout",
+        "name": "idle-checkin",
+        "options": {
+          "timeoutSeconds": 12,
+          "triggerMaxCount": 2,
+          "triggerResetMode": "onUserSpeech"
+        }
+      },
+      {
+        "do": [
+          {
+            "type": "say",
+            "prompt": "<PROMPT_OMITTED: 375 chars>"
+          },
+          {
+            "tool": {
+              "type": "endCall"
+            },
+            "type": "tool"
+          }
+        ],
+        "on": "customer.speech.timeout",
+        "name": "idle-goodbye",
+        "options": {
+          "timeoutSeconds": 35,
+          "triggerMaxCount": 1,
+          "triggerResetMode": "onUserSpeech"
+        }
+      }
+    ],
+    "compliancePlan": {
+      "hipaaEnabled": false,
+      "pciEnabled": false,
+      "zdrEnabled": false
+    },
+    "firstMessageInterruptionsEnabled": true,
+    "backgroundSpeechDenoisingPlan": {
+      "smartDenoisingPlan": {
+        "enabled": true
+      }
+    },
+    "latestVersion": "v54",
+    "isServerUrlSecretSet": false
+  }
+]

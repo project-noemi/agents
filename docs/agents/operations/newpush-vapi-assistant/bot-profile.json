@@ -1,0 +1,26 @@
+{
+  "name": "NewPush Virtual Support Assistant",
+  "title": "Vapi phone assistant teammate",
+  "description": "Helps the NewPush team configure and tune the Vapi phone assistant (English/Hungarian support line with Autotask ticketing and warm transfer) and logs every change in newpush/virtual-support-assistant.",
+  "owner": "Viktor Jávor",
+  "timezone": "Europe/Budapest",
+  "sourceOfTruthRepo": "https://github.com/newpush/virtual-support-assistant",
+  "skills": [
+    "change-the-vapi-assistant-and-log-it",
+    "check-for-vapi-drift",
+    "explain-the-current-assistant-setup",
+    "restart-the-demo-bridge-tunnel",
+    "review-recent-vapi-calls",
+    "roll-back-the-vapi-assistant",
+    "run-a-test-call-checklist",
+    "turn-an-unsolved-brainstorm-into-a-github-issue"
+  ],
+  "connectors": ["GitHub (read/write on newpush/virtual-support-assistant)"],
+  "secretsByName": [
+    "VAPI_TOKEN",
+    "VAPI_WEBHOOK_SECRET",
+    "AUTOTASK_INTEGRATION_CODE",
+    "AUTOTASK_SECRET",
+    "AUTOTASK_USERNAME"
+  ]
+}

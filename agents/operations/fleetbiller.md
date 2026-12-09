@@ -53,6 +53,11 @@ Every subscription record processed by the agent must strictly execute the follo
   * `templates/settlement_template.xlsx` — Canonical reference spreadsheet structure.
   * `logs/billing_audit_{YYYY_MM}.jsonl` — Sanitized, PII-free execution audit logs.
 * **State:** Maintains persistent state via monthly client `.xlsx` output files and recorded Billingo document IDs (`invoice_id`) to guarantee idempotent re-runs.
+* **Personal Data Flows & Retention:**
+  * **What:** subscriber phone numbers and billing details (partner name, address, tax ID, email) needed to issue invoices.
+  * **Where it goes:** the xAI Grok model provider (statement parsing and reconciliation, under the deploying organization's provider terms with no-training and the shortest available retention) and Billingo (invoice issuance and delivery, as the invoicing processor). Both transfers are necessary for the stated billing purpose.
+  * **Minimization:** send only the fields needed for the record being processed; audit logs never contain personal data.
+  * **Retention:** settlement `.xlsx` files and Billingo documents follow the deploying organization's statutory invoice-retention period; audit logs hold no personal data. The deploying organization sets provider retention and confirms a data-processing agreement with each provider before production use.
 
 ## Boundaries
 * **Always:**
@@ -67,6 +72,13 @@ Every subscription record processed by the agent must strictly execute the follo
   * Overwrite a client's previous month `.xlsx` file (always copy to a new period file).
   * Mix 27% VAT telecom items and 5% VAT data items within the same invoice line item.
   * Log secrets, API keys, credentials, or client PII (names, addresses, tax IDs, phone numbers, emails) into audit logs.
+
+## External Tooling Dependencies
+- **n8n** — workflow orchestration that runs the monthly billing cycle and hands each subscriber record to the agent.
+- **Billingo API v3** — partner synchronization, invoice creation, attachment and dispatch; the agent reaches it only through the orchestrated workflow.
+- **Carrier PDF extraction** — itemized carrier statement parsing that produces structured subscriber JSON.
+- **Spreadsheet library** — reads and writes the per-client `.xlsx` settlement files.
+- **Secret manager** (Infisical or 1Password CLI) — runtime injection of the Billingo API key; credentials never appear in the spec, prompts, or audit logs.
 
 ## Workflow
 

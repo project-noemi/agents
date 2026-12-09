@@ -57,7 +57,7 @@ Deliver fast, accurate, and actionable rally telemetry analysis where all CSV pr
 Receive the uploaded `.csv` file via `Telemetry Upload` (Form Trigger) and parse comma-delimited rows in memory with `Extract from File`.
 
 ### 2. VALIDATE
-Run `Validate_csv` to enforce the 5–10,000-row bound, verify all 11 required columns exist, and check `Number.isFinite()` on sampled rows (first, middle, last). On failure, emit a JSON audit record to `stderr` and terminate via the `If` node's error branch (`Hibás CSV formátum`).
+Run `Validate_csv` to enforce the 5–10,000-row bound, verify all 11 required columns exist, and check that every required value in every row is non-empty and passes `Number.isFinite()`. On failure, emit a JSON audit record to `stderr` and terminate via the `If` node's error branch (`Hibás CSV formátum`).
 
 ### 3. ANALYZE
 Execute `Calc stats` to deterministically compute run duration, PB delta, speed/RPM/pedal/steering aggregates, shift RPMs, corner segmentation (`90_deg`, `180_hairpin`, `chicane`) with per-type time losses, ~150-point downsampled chart series, and the plain-text `llmInput` summary with `/no_think`.

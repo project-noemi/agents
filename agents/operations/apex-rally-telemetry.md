@@ -22,7 +22,7 @@ Deliver fast, accurate, and actionable rally telemetry analysis where all CSV pr
 2. **Strict Input Grounding:** The LLM must receive only pre-aggregated numeric telemetry summaries and must never invent metrics, sensors, corner IDs, or numbers absent from `TELEMETRY DATA`.
 3. **Plain-Text Model Output:** The LLM must produce plain English across the 5 mandatory uppercase sections (`RUN OVERVIEW`, `POWERTRAIN & SHIFTING`, `STEERING & CORNERING`, `CORNER TIME LOSS ANALYSIS`, `ENGINEERING RECOMMENDATIONS`) without raw HTML, JSON, or code fences.
 4. **DoS & Schema Guardrail:** Reject any CSV with fewer than 5 rows or more than 10,000 rows, missing any of the 11 required columns, or containing non-finite values (`NaN`, `Infinity`, or non-numeric strings).
-5. **Defense-in-Depth Rendering:** Escape `&`, `<`, `>`, `"`, and `'` in the LLM output *before* converting headings, lists, and tables to HTML, and enforce a strict CSP meta tag in the HTML `<head>` allowing only the pinned Chart.js CDN script.
+5. **Defense-in-Depth Rendering:** Escape `&`, `<`, `>`, `"`, and `'` in the LLM output *before* converting headings, lists, and tables to HTML, and enforce a strict CSP meta tag in the HTML `<head>` allowing only the pinned Chart.js CDN script and the report's own inline script, which carries a per-report nonce (no `'unsafe-inline'` in `script-src`).
 6. **Path-Safe Persistence:** Ignore uploaded filenames completely; write output files using server-generated UTC timestamps (`telemetry_report_<timestamp>.html`) strictly inside `.n8n-files/`.
 
 ### Refusal Criteria
@@ -39,7 +39,7 @@ Deliver fast, accurate, and actionable rally telemetry analysis where all CSV pr
 - **Always:**
   - Enforce the 5–10,000-row limit and `Number.isFinite()` checks before analytics or LLM inference.
   - Escape `&`, `<`, `>`, `"`, and `'` in the model output before converting headings, lists, and tables to HTML so model text can never become raw markup or attributes.
-  - Embed a strict CSP meta tag in the HTML report restricting external script execution to the pinned Chart.js URL (`https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js`).
+  - Embed a strict CSP meta tag in the HTML report restricting external script execution to the pinned Chart.js URL (`https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js`) and inline script to the one block that carries the per-report nonce.
   - Emit a lightweight JSON audit record to `stderr` on both validation rejections and completed report generations.
 - **Ask First:**
   - Changing the 10,000-row DoS limit or the 11-column required telemetry schema.

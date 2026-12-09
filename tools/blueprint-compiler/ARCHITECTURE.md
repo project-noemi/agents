@@ -59,7 +59,7 @@ Resolved file paths are deliberately not in the IR; see `resolved` under Resolut
 
 ## Provider policy
 
-Configuration, not code. Providers are `mock` (Sprint 1) and `gemini` and `xai` (Sprint 2). The runtime is a separate switch: `direct` (default) or `mastra` (Sprint 3), set by `--runtime` or `NOEMI_RUNTIME`. Every live provider is called through NewPush's generative AI gateway with one virtual key (`AI_GW_API_KEY`) resolved by `infisical run` / `op run`. Provider credentials stay with NewPush. Never `dotenv`.
+Configuration, not code. Providers are `mock` (Sprint 1) and `gemini` and `xai` (Sprint 2). The runtime is a separate switch: `direct` (default) or `mastra` (Sprint 3), set by `--runtime` or `NOEMI_RUNTIME`. Every live provider is called through NewPush's generative AI gateway with one virtual key (`AI_GW_API_TOKEN`, alias `AI_GW_API_KEY`) resolved by `infisical run` / `op run`. Provider credentials stay with NewPush. Never `dotenv`.
 
 Model policy plumbing: `config.js` maps `NOEMI_PREFERRED_PROVIDER` and `NOEMI_FALLBACK_PROVIDERS` to `modelPolicy` (read at call time; empty values count as unset). `compileSource` passes it into `parseBlueprint`, which never touches the environment. `loadRuntime` (also in `config.js`) reads `NOEMI_RUNTIME` the same way.
 

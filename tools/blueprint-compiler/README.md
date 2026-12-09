@@ -45,7 +45,7 @@ op run --env-file=.env.template -- node src/cli.js compile fixtures/architect.co
 | `NOEMI_PREFERRED_PROVIDER` | Provider used when `--provider` is omitted | `mock` |
 | `NOEMI_FALLBACK_PROVIDERS` | Comma-separated, tried in order after the preferred one fails | none |
 | `NOEMI_RUNTIME` | How the chosen provider's model is called: `direct` or `mastra` (see [Runtimes](#runtimes)). `--runtime` overrides it | `direct` |
-| `AI_GW_API_KEY` | NewPush gateway virtual key. Required for `gemini` and `xai` | none |
+| `AI_GW_API_TOKEN` | NewPush gateway virtual key, under the name the vault holds it. `AI_GW_API_KEY` is accepted as an alias; when both are set, `AI_GW_API_TOKEN` wins. Required for `gemini` and `xai` | none |
 | `AI_GW_BASE_URL` | Gateway origin (override for forks or staging) | `https://ai-gw.newpush.com` |
 | `AI_GW_MAX_RETRIES` | Retries per provider on 429 / 5xx / network failure, before falling back | `3` |
 | `AI_GW_RETRY_BASE_MS` | First backoff delay; doubles each retry (capped at 8s, plus jitter) | `1000` |
@@ -108,7 +108,7 @@ Provider and runtime are two separate choices. The **provider** (`mock`, `gemini
 - `direct` (default): the hand-rolled gateway call in `src/providers/`.
 - `mastra`: the same model, run as a real `@mastra/core` agent built from the IR
   (`src/runtime/mastra.js`) against the gateway's OpenAI-compatible surface with the
-  same `AI_GW_API_KEY`.
+  same gateway key.
 
 Select it with `--runtime mastra` or `NOEMI_RUNTIME=mastra`. Provider selection and
 fallback work exactly as before, so "Mastra on Gemini, falling back to xAI" is:
@@ -254,7 +254,7 @@ over to the next one only until its first token: after that the run ends with
   Casdoor is still the long-term answer (AGENTS.md, Management API Security). Outside
   a throwaway demo, store it in Infisical or 1Password and inject it like any other
   secret; never write it to a file.
-- **Keys stay here.** `AI_GW_API_KEY` is read only by this process. No response
+- **Keys stay here.** The gateway key is read only by this process. No response
   carries it, and unexpected errors return a fixed message instead of the exception.
 - **Audit.** Each request writes one JSON record to stderr. Pasted text is logged
   by size, URLs by host and registry refs by their vetted name. The record never
@@ -297,7 +297,7 @@ latency and cost for each. It is the Studio's Arena page, backed by
 To use it, start the Studio server and the Studio as in [Studio server](#studio-server),
 save a blueprint on the Studio page, then open the Arena page, pick the blueprint,
 enter a prompt and run it. For live answers, start the server under
-`infisical run` / `op run` so it has `AI_GW_API_KEY`.
+`infisical run` / `op run` so it has `AI_GW_API_TOKEN`.
 
 - **No fallback.** A provider that fails is recorded as failed, with error codes and a
   fixed message, and the others carry on. Replacing it with another provider would

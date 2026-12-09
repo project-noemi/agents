@@ -35,7 +35,7 @@ test("missing AI_GW_API_KEY fails closed without ever calling fetch", async () =
         await assert.rejects(
           () => runXai(ir, "hello"),
           (err) => {
-            assert.match(err.message, /AI_GW_API_KEY is not set/);
+            assert.match(err.message, /AI_GW_API_TOKEN is not set/);
             assert.equal(err.code, "PROVIDER_CONFIG");
             assert.equal(Number.isInteger(err.status), false);
             assert.notEqual(err.name, "TypeError");

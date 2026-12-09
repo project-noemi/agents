@@ -108,13 +108,15 @@ function readGateway(env) {
  * @param {{ timeoutVar: string }} opts Provider-specific timeout variable.
  */
 export function loadGatewayConfig({ timeoutVar }, env = process.env) {
-  const apiKey = env.AI_GW_API_KEY?.trim();
+  // Same names and order as scripts/model-config.js: the vault holds
+  // AI_GW_API_TOKEN, and AI_GW_API_KEY is accepted as an alias.
+  const apiKey = env.AI_GW_API_TOKEN?.trim() || env.AI_GW_API_KEY?.trim();
 
   if (!apiKey) {
     throw configError(
-      "AI_GW_API_KEY is not set. Inject the NewPush AI gateway virtual key at " +
-        "runtime via `infisical run` or `op run` -- see AGENTS.md. Never place " +
-        "it in a .env file."
+      "AI_GW_API_TOKEN is not set (AI_GW_API_KEY is accepted as an alias). " +
+        "Inject the NewPush AI gateway virtual key at runtime via `infisical run` " +
+        "or `op run` -- see AGENTS.md. Never place it in a .env file."
     );
   }
 

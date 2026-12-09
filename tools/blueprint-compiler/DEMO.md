@@ -76,7 +76,7 @@ this before someone in the audience points at it.
 Terminal B is our stand-in for the NewPush gateway.
 
 ```bash
-export AI_GW_API_KEY=demo AI_GW_BASE_URL=http://127.0.0.1:8788
+export AI_GW_API_TOKEN=demo AI_GW_BASE_URL=http://127.0.0.1:8788
 node src/cli.js compile fixtures/architect.core.md --runtime mastra --provider xai --prompt "review src/parse.js"
 ```
 
@@ -105,7 +105,7 @@ Misconfiguration should be loud.
 ## 5. Load from a URL and from the registry (2 min)
 
 Terminal C serves personas. Unset the gateway variables first
-(`unset AI_GW_API_KEY AI_GW_BASE_URL`).
+(`unset AI_GW_API_TOKEN AI_GW_BASE_URL`).
 
 ```bash
 node src/cli.js compile http://127.0.0.1:8790/core.md --provider mock
@@ -186,7 +186,7 @@ written to disk. Only do this if the earlier steps went smoothly.
 |---|---|---|
 | `Cannot connect` / `fetch failed` in steps 4-5 | Terminal B or C is not running, or wrong port | Restart it; the port is in its first line. B must use `--port 8788` |
 | `UNRESOLVED_SKILL` in step 2 | `NOEMI_REPO_ROOT` points somewhere without the fixture skills | `export NOEMI_REPO_ROOT="$PWD/fixtures"` |
-| `PROVIDER_CONFIG` in step 4 | `AI_GW_API_KEY` or `AI_GW_BASE_URL` not exported in this shell | Re-export both |
+| `PROVIDER_CONFIG` in step 4 | `AI_GW_API_TOKEN` or `AI_GW_BASE_URL` not exported in this shell | Re-export both |
 | `@mastra/core could not be loaded` | `npm ci` not run | `npm ci` in this directory |
 | `EADDRINUSE` in step 6 | Something else holds port 8787 | Stop it, or start the server with `NOEMI_STUDIO_PORT=8789` and Vite with `STUDIO_API_URL=http://127.0.0.1:8789` |
 | `Studio server not started` in step 6 | `NOEMI_HTTP_ALLOWED_HOSTS` or `NOEMI_STUDIO_TOKEN` not set | Set both as shown in step 6 |

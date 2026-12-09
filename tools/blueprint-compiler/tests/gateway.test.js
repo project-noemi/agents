@@ -17,13 +17,25 @@ test("defaults: NewPush origin, 30s timeout, 3 retries with a 1s base", () => {
 });
 
 test("a blank or whitespace key is missing, not a key", () => {
-  for (const AI_GW_API_KEY of [undefined, "", "   "]) {
-    assert.throws(() => loadGatewayConfig({ timeoutVar }, { AI_GW_API_KEY }), (err) => {
+  for (const v of [undefined, "", "   "]) {
+    const keys = { AI_GW_API_TOKEN: v, AI_GW_API_KEY: v };
+    assert.throws(() => loadGatewayConfig({ timeoutVar }, keys), (err) => {
       assert.equal(err.code, "PROVIDER_CONFIG");
-      assert.match(err.message, /AI_GW_API_KEY is not set/);
+      assert.match(err.message, /AI_GW_API_TOKEN is not set/);
       return true;
     });
   }
+});
+
+test("the vault name AI_GW_API_TOKEN is read, and wins over the AI_GW_API_KEY alias", () => {
+  assert.equal(loadGatewayConfig({ timeoutVar }, { AI_GW_API_TOKEN: "vault" }).apiKey, "vault");
+  assert.equal(loadGatewayConfig({ timeoutVar }, { AI_GW_API_KEY: "alias" }).apiKey, "alias");
+  assert.equal(
+    loadGatewayConfig({ timeoutVar }, { AI_GW_API_TOKEN: "vault", AI_GW_API_KEY: "alias" }).apiKey,
+    "vault"
+  );
+  // A blank token does not hide a set alias.
+  assert.equal(loadGatewayConfig({ timeoutVar }, { AI_GW_API_TOKEN: "  ", AI_GW_API_KEY: "alias" }).apiKey, "alias");
 });
 
 test("bad AI_GW_BASE_URL values fail closed with PROVIDER_CONFIG", () => {

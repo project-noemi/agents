@@ -9,7 +9,7 @@
 //   FAKE_GW_FAIL=403 node demo/fake-gateway.mjs     # always answer 403 (fail-closed demo)
 //
 // Then point the compiler at it (plain http is allowed for localhost only):
-//   AI_GW_API_KEY=demo AI_GW_BASE_URL=http://127.0.0.1:8787 \
+//   AI_GW_API_TOKEN=demo AI_GW_BASE_URL=http://127.0.0.1:8787 \
 //     node src/cli.js compile fixtures/architect.core.md --runtime mastra --provider xai
 import http from "node:http";
 import { parseArgs } from "node:util";

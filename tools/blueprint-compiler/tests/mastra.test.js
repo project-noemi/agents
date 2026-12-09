@@ -225,6 +225,13 @@ test("normalize: error messages carry the gateway text but are capped", () => {
   assert.ok(normalizeError(apiError(500, "x".repeat(5000))).message.length < 400);
 });
 
+test("normalize: a gateway message that echoes the key loses it", () => {
+  const key = "sk-live-0123456789abcdef";
+  const e = normalizeError(apiError(401, `Invalid proxy server token passed. Received API Key = ${key}`), undefined, key);
+  assert.equal(e.status, 401);
+  assert.ok(!e.message.includes(key) && e.message.includes("[redacted]"), e.message);
+});
+
 test("run: a missing key fails before Mastra is touched", async () => {
   script(() => { throw new Error("must not run"); });
   await withEnv({ ...clean, AI_GW_API_KEY: undefined }, () =>

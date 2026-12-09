@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { loadGatewayConfig, postJson } from "../src/providers/gateway.js";
+import { gatewayErrorText, loadGatewayConfig, postJson, postSse } from "../src/providers/gateway.js";
 import { isFallbackError } from "../src/providers/fallback.js";
 import { withFetch, recordFetch, jsonResponse, errorResponse } from "./helpers/fake-network.js";
 
@@ -145,4 +145,32 @@ test("retries write nothing to stderr (the CLI's audit record owns it)", async (
     console.warn = warn;
   }
   assert.deepEqual(seen, []);
+});
+
+// LiteLLM's 401 names the key it was sent. Error messages reach stderr and the
+// Studio, so the key must not survive into them.
+const KEY = "sk-live-0123456789abcdef";
+const echo = () => errorResponse(401, `Authentication Error, Invalid proxy server token passed. Received API Key = ${KEY}`);
+
+test("gatewayErrorText removes the key, anything shaped like one, and caps the text", () => {
+  assert.equal(gatewayErrorText(`bad key ${KEY}`, KEY), "bad key [redacted]");
+  assert.equal(gatewayErrorText("other key sk-AbC123xyz_-9 here", "unrelated"), "other key [redacted] here");
+  assert.equal(gatewayErrorText(`custom-key-without-prefix!`, "custom-key-without-prefix"), "[redacted]!");
+  // Redacted before the cut, so a key that straddles the cut leaves nothing behind.
+  const straddle = gatewayErrorText(`${"x".repeat(290)}${KEY}`, KEY);
+  assert.ok(!straddle.includes("sk-live"), straddle);
+  assert.ok(gatewayErrorText("y".repeat(5000)).length <= 300);
+  assert.equal(gatewayErrorText(undefined), "");
+});
+
+test("a gateway refusal that echoes the key never carries it in the error", async () => {
+  const cfg = { ...config(), apiKey: KEY };
+  await withFetch(echo, async () => {
+    for (const call of [
+      () => postJson("https://gw.test/x", {}, cfg, "xai"),
+      () => postSse("https://gw.test/x", {}, cfg, "gemini", () => {}),
+    ]) {
+      await assert.rejects(call, (e) => e.status === 401 && !e.message.includes(KEY) && /\[redacted\]/.test(e.message));
+    }
+  });
 });

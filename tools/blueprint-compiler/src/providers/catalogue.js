@@ -13,7 +13,7 @@
  * busy Studio server asks at most once every ten minutes, and concurrent runs
  * (the Arena starts one per provider) share one request.
  */
-import { httpError, withGatewayRetry } from "./gateway.js";
+import { gatewayErrorText, httpError, withGatewayRetry } from "./gateway.js";
 import { modelKey } from "../config.js";
 
 export const CACHE_TTL_MS = 10 * 60 * 1000;
@@ -84,7 +84,7 @@ export function loadCatalogue(config, { now = Date.now } = {}) {
     if (!response.ok) {
       const text = await response.text().catch(() => "");
       throw httpError(
-        `NewPush AI gateway (catalogue) returned ${response.status}: ${text.slice(0, 300)}`,
+        `NewPush AI gateway (catalogue) returned ${response.status}: ${gatewayErrorText(text, config.apiKey)}`,
         response.status,
       );
     }

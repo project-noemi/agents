@@ -13,6 +13,7 @@
 import {
   configError,
   emptyError,
+  gatewayErrorText,
   httpError,
   loadGatewayConfig,
   withGatewayRetry,
@@ -93,12 +94,13 @@ export async function buildMastraAgent(ir, config, deps = {}) {
   return agent;
 }
 
-const cut = (value) => String(value ?? "").slice(0, 300);
+const cut = (value, apiKey) => gatewayErrorText(value, apiKey);
 
 /**
  * Translate Mastra / AI SDK errors into shapes understood by fallback.js.
+ * `apiKey` is removed from any gateway text kept in the message.
  */
-export function normalizeError(err, signal) {
+export function normalizeError(err, signal, apiKey) {
   if (signal?.aborted) {
     return new DOMException(
       "The operation was aborted due to timeout",
@@ -122,7 +124,7 @@ export function normalizeError(err, signal) {
 
   if (invalidResponse) {
     return emptyError(
-      `Mastra could not use the gateway response (${cut(invalidResponse.message)}).`
+      `Mastra could not use the gateway response (${cut(invalidResponse.message, apiKey)}).`
     );
   }
 
@@ -143,7 +145,7 @@ export function normalizeError(err, signal) {
       }
 
       return httpError(
-        `NewPush AI gateway (mastra) returned ${call.statusCode}: ${cut(call.message)}`,
+        `NewPush AI gateway (mastra) returned ${call.statusCode}: ${cut(call.message, apiKey)}`,
         call.statusCode
       );
     }
@@ -154,7 +156,7 @@ export function normalizeError(err, signal) {
   if (chain.some((item) => item?.name === "TypeError")) {
     const typeError = chain.find((item) => item?.name === "TypeError");
     return emptyError(
-      `Mastra could not read the gateway response (${cut(typeError.message)}).`
+      `Mastra could not read the gateway response (${cut(typeError.message, apiKey)}).`
     );
   }
 
@@ -215,7 +217,7 @@ export async function runMastra(ir, prompt, target, deps = {}) {
             maxProcessorRetries: 0,
           });
         } catch (err) {
-          throw normalizeError(err, signal);
+          throw normalizeError(err, signal, config.apiKey);
         }
 
         if (signal.aborted) {
@@ -280,7 +282,7 @@ export async function runMastra(ir, prompt, target, deps = {}) {
       assertUsable(result);
       return result;
     } catch (err) {
-      const normalized = normalizeError(err, signal);
+      const normalized = normalizeError(err, signal, config.apiKey);
 
       // Never retry or fall back after partial output has been delivered.
       if (emitted && normalized && typeof normalized === "object") {

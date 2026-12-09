@@ -78,6 +78,14 @@ test("catalogue: an HTTP failure carries its status", async () => {
     assert.rejects(() => loadCatalogue(config), (e) => e.status === 503 && isFallbackError(e)));
 });
 
+test("catalogue: a refusal that echoes the key never carries it in the error", async () => {
+  const key = "sk-live-0123456789abcdef";
+  clearCatalogueCache();
+  await withFetch(async () => errorResponse(401, `Invalid proxy server token passed. Received API Key = ${key}`), () =>
+    assert.rejects(() => loadCatalogue({ ...config, apiKey: key }),
+      (e) => e.status === 401 && !e.message.includes(key) && e.message.includes("[redacted]")));
+});
+
 // ---- Gemini model discovery -------------------------------------------------
 
 test("gemini: unset GEMINI_MODEL picks the newest stable Flash the gateway serves", async () => {

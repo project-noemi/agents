@@ -100,7 +100,7 @@ function isIncomplete(result, { markers = INCOMPLETE_MARKERS, maxDepth = MAX_DEP
         seen.add(value);
 
         for (const [key, test] of markers) {
-            if (Object.prototype.hasOwnProperty.call(value, key) && test(value[key])) {
+            if (Object.hasOwn(value, key) && test(value[key])) {
                 return true;
             }
         }

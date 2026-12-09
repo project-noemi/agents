@@ -27,7 +27,7 @@ const {
 const { assertProducerToken, issueLinkLine, openImplementationPr, prepareImplementation } = require('../coding-loop/dispatch.js');
 const { critiquePlanLive, revisePlanLive } = require('../coding-loop/critic.js');
 const {
-  assertWriterKey, draftChanges, grokMessageText, isCarvedOut, parseJsonObject, resolveWriterAuth, selectGrokModel, validateFiles,
+  assertWriterKey, draftChanges, grokMessageText, isCarvedOut, parseJsonObject, selectGrokModel, validateFiles,
 } = require('../coding-loop/writer.js');
 
 const tenant = {

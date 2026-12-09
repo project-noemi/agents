@@ -4,16 +4,15 @@ const fs = require('fs');
 const path = require('path');
 const {
     REQUIRED_AGENT_SECTIONS,
-    REQUIRED_GLOBAL_SECTIONS,
     CONTEXT_POINTER,
     discoverAgents,
     extractAgentHeadings,
-    extractTopLevelSections,
     findPlaceholderViolations,
     buildSkillsDist
 } = require('./context_helpers');
 const { auditConfigLayers, buildContextFile } = require('./context_layers');
 const { evaluateLayerCompliance } = require('./layer_compliance');
+const { extractReadmeInventory, renderReadmeInventory } = require('./readme_inventory');
 
 const repoRoot = path.join(__dirname, '..');
 const agentsDir = path.join(repoRoot, 'agents');
@@ -335,6 +334,31 @@ function checkSkillsDistDeterminism() {
     walk(distDir);
 }
 
+// The README inventory region is generated from agents/, skills/, and
+// mcp-protocols/. A hand-edited count fails here; the fix is `npm run generate`,
+// not another edit to the numbers (issue #643).
+function checkReadmeInventory() {
+    console.log('Auditing README inventory block (determinism)...');
+    const readmePath = path.join(repoRoot, 'README.md');
+    let expected;
+    try {
+        expected = renderReadmeInventory(repoRoot);
+    } catch (error) {
+        fail(`README inventory builder failed: ${error.message}`);
+        return;
+    }
+    let actual;
+    try {
+        actual = extractReadmeInventory(fs.readFileSync(readmePath, 'utf8'));
+    } catch (error) {
+        fail(`${error.message} — run \`npm run generate\` (node scripts/generate_all.js).`);
+        return;
+    }
+    if (actual !== expected) {
+        fail('README.md inventory block has drifted from the repository tree — manual edits are prohibited; run `npm run generate` (node scripts/generate_all.js).');
+    }
+}
+
 function checkLicensingPosture() {
     const licensePath = path.join(repoRoot, 'LICENSE');
     const packageJsonPath = path.join(repoRoot, 'package.json');
@@ -493,6 +517,7 @@ function main() {
     checkConfigLayers();
     checkLayerCompliance();
     checkSkillsDistDeterminism();
+    checkReadmeInventory();
     checkLicensingPosture();
     checkPhaseZeroKit();
     checkMergeGateInvariant();

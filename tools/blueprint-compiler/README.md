@@ -49,12 +49,21 @@ op run --env-file=.env.template -- node src/cli.js compile fixtures/architect.co
 | `AI_GW_BASE_URL` | Gateway origin (override for forks or staging) | `https://ai-gw.newpush.com` |
 | `AI_GW_MAX_RETRIES` | Retries per provider on 429 / 5xx / network failure, before falling back | `3` |
 | `AI_GW_RETRY_BASE_MS` | First backoff delay; doubles each retry (capped at 8s, plus jitter) | `1000` |
-| `GEMINI_MODEL` | Gemini model, Google-native id (a `google/` prefix is stripped) | `gemini-3.8-flash` |
+| `GEMINI_MODEL` | Pins a Gemini model, Google-native id (a `google/` prefix is stripped). A retired id is refused. Unset or `auto` picks one, see below | discovered |
 | `GEMINI_TIMEOUT_MS` | Per-request timeout | `30000` |
 | `XAI_MODEL` | Grok model (`xai/` is added if missing) | `xai/grok-4.6` |
 | `XAI_TIMEOUT_MS` | Per-request timeout | `30000` |
 
 Loader, resolution, Studio and cost settings are listed in their own sections below.
+
+**Which Gemini model.** Unless `GEMINI_MODEL` pins one, each live run asks the gateway
+which models it serves (`GET /model_group/info`) and takes the newest stable Gemini
+Flash, skipping previews, aliases such as `gemini-flash-latest`, and retired models. The
+choice is made by the repository's shared policy, `scripts/resolve-gemini-model.js`, so
+a retirement recorded there applies here too. The model that answered is in the run's
+`model` field. If the gateway can't be reached, Gemini fails like any other provider
+and the fallback chain takes over; if it serves no Flash model, the run fails with
+`PROVIDER_CONFIG` and asks for a pin.
 
 A 401 from the gateway means the virtual key is missing or invalid; a 403 means
 the model is not allowed on the key or its budget / rate limit is spent. Both
@@ -308,14 +317,23 @@ The event stream and the scoreboard row shape are in
 ## Cost and limits
 
 **Cost.** Every answer's `usage.costUsd` is worked out from a price table: USD per
-million tokens, keyed by model id (a `vendor/` prefix is ignored). The table is
-`DEFAULT_PRICES` in `src/config.js`, and `NOEMI_PRICE_TABLE` replaces entries without
-a code change. It ships with the mock (free) and the two default live models,
-`gemini-3.8-flash` ($0.75 in / $3.75 out) and `grok-4.6` ($2 in / $6 out); if you set
-`GEMINI_MODEL` or `XAI_MODEL` to something else, add that model.
+million tokens, keyed by model id (a `vendor/` prefix is ignored). The prices come from
+the gateway: before a live run the compiler reads what it charges for each model, in
+the same catalogue request that picks the Gemini model, so a price change reaches the
+scoreboard and the spending cap without a code change. The gateway bills NewPush at
+the same prices. The catalogue is cached for ten minutes per server.
+
+Two other layers sit around the gateway's prices:
+
+- `DEFAULT_PRICES` in `src/config.js` is the fallback when the gateway's prices can't
+  be read. It lists the mock (free), `gemini-3.8-flash` and `grok-4.6`.
+- `NOEMI_PRICE_TABLE` overrides both, for a deliberate local price.
+- `NOEMI_PRICE_SOURCE=table` skips the gateway and uses only those two, for offline work.
+
+Limits of the figures:
 
 - Rates are one flat figure per model: no cached-input discount, no higher xAI rate
-  above 200K-token prompts. Gemini 3.8 Flash's introductory price doubles on 2027-01-01.
+  above 200K-token prompts.
 - A live model with no entry costs 0 on the scoreboard, and is refused while a
   spending cap is set.
 - A run that fails after it has started streaming was still billed by the provider,
@@ -348,7 +366,8 @@ you give it a longer window, for example `NOEMI_THROTTLE_MAX_REQUESTS=200` with
 
 | Variable | Purpose | Default |
 |---|---|---|
-| `NOEMI_PRICE_TABLE` | JSON price overrides, `{"<model id>":{"inputPerMTok":2,"outputPerMTok":6}}` | the built-in table |
+| `NOEMI_PRICE_SOURCE` | `gateway` reads live prices from the gateway; `table` uses only the built-in table and `NOEMI_PRICE_TABLE` | `gateway` |
+| `NOEMI_PRICE_TABLE` | JSON price overrides, applied over the gateway's prices, `{"<model id>":{"inputPerMTok":2,"outputPerMTok":6}}` | none |
 | `NOEMI_DAILY_SPEND_CAP_USD` | Daily USD cap for `/api/run` and `/api/arena`. Unset means no cap | none |
 | `NOEMI_SPEND_TIMEZONE` | IANA time zone (e.g. `America/Denver`) that decides when the spending day changes | `UTC` |
 | `NOEMI_STUDIO_RATE_LIMIT` | Requests per fixed minute, all routes but `/api/health` | `120` |

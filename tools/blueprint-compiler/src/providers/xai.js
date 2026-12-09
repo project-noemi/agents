@@ -27,6 +27,9 @@ export const gatewayModelId = (env = process.env) => {
   return configured.startsWith("xai/") ? configured : `xai/${configured}`;
 };
 
+/** Same shape as gemini.js's resolveModelId, so compile.js treats both alike. */
+export const resolveModelId = async (env = process.env) => gatewayModelId(env);
+
 export async function runXai(ir, prompt, { onToken } = {}) {
   const config = loadGatewayConfig({ timeoutVar: TIMEOUT_VAR });
   const model = gatewayModelId();

@@ -82,7 +82,8 @@ node src/cli.js compile fixtures/architect.core.md --runtime mastra --provider x
 
 Say: this is a real `@mastra/core` Agent built from the IR, talking to the
 gateway's OpenAI-compatible endpoint with the same virtual key as Gemini and Grok.
-Look at Terminal B: it logged `refusal-criteria-in-system=true`. The persona's
+Look at Terminal B. Its first line is the catalogue request, where the compiler reads
+the gateway's current prices. The second logged `refusal-criteria-in-system=true`. The persona's
 rules went in the **system** message, verbatim, never the user turn. The answer
 echoes that back.
 
@@ -147,7 +148,7 @@ scoreboard: one row per provider, with runs, successes, failures, latency and co
 
 Say: the Arena never falls back. A failed provider is recorded as failed, because
 swapping in another provider would make the comparison meaningless. With a key, the
-same page compares real models on tokens, latency and cost from the price table. A
+same page compares real models on tokens, latency and cost at the gateway's current prices. A
 daily spending cap and a throttle guard the gateway budget (README, Cost and limits).
 
 ## 8. Optional: live (2 min, needs a key)

@@ -82,3 +82,42 @@ Comment text at acceptance (verbatim):
   "snapshot_at": "2026-12-09T15:29:39.025Z"
 }
 ```
+
+<!-- override-evidence key="project-noemi/agents#7556346800#premise.scope-fit#1" -->
+### project-noemi/agents#850 — @to-eszti — 2026-12-09T15:33:38Z
+
+- Layer 1 (premise) · rule `premise.scope-fit`
+- Source PR: https://github.com/project-noemi/agents/pull/850 · comment: https://github.com/project-noemi/agents/pull/850#issuecomment-7556346800
+- Reason: "Course submission: the maintainer reviewed the spec and accepts a rally-simulator telemetry agent as in scope; run the remaining gates."
+- Snapshot taken 2026-12-09T15:34:12.728Z from the comment-created event; body sha256 `6bf5455ae5f7ba9ae751a4933041438a378b85860424b63faca5ede3a08505f3`
+
+Comment text at acceptance (verbatim):
+
+```text
+/override layer=premise rule=premise.scope-fit sha=28095d2e4d32 reason="Course submission: the maintainer reviewed the spec and accepts a rally-simulator telemetry agent as in scope; run the remaining gates."
+```
+
+```json
+{
+  "rule": "premise.scope-fit",
+  "layer": 1,
+  "gate": "premise",
+  "one_off": false,
+  "reason": "Course submission: the maintainer reviewed the spec and accepts a rally-simulator telemetry agent as in scope; run the remaining gates.",
+  "reason_quality": "ok",
+  "security_review_required": false,
+  "sha_given": "28095d2e4d32",
+  "author": "to-eszti",
+  "comment_id": 7556346800,
+  "comment_url": "https://github.com/project-noemi/agents/pull/850#issuecomment-7556346800",
+  "comment_created_at": "2026-12-09T15:33:38Z",
+  "comment_body": "/override layer=premise rule=premise.scope-fit sha=28095d2e4d32 reason=\"Course submission: the maintainer reviewed the spec and accepts a rally-simulator telemetry agent as in scope; run the remaining gates.\"",
+  "comment_body_sha256": "6bf5455ae5f7ba9ae751a4933041438a378b85860424b63faca5ede3a08505f3",
+  "source_repo": "project-noemi/agents",
+  "source_pr": 850,
+  "source_pr_url": "https://github.com/project-noemi/agents/pull/850",
+  "source_pr_title": "feat(operations): add Apex rally telemetry agent spec",
+  "source_head_sha": "28095d2e4d3216172de9a18a0ee77448f5031aa8",
+  "snapshot_at": "2026-12-09T15:34:12.728Z"
+}
+```

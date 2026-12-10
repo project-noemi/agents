@@ -75,9 +75,11 @@ rejected as one (`PROVIDER`); see [Runtimes](#runtimes). `xai` is the
 provider name used in `docs/model-routing.json`; `grok` is not an alias. (That
 file calls Google's provider `google`; this package's name for it is `gemini`.)
 
-All live providers send the same system prompt (`src/providers/prompt.js`) with the
-persona's Refusal Criteria copied verbatim: Gemini as `systemInstruction`, xAI and
-the Mastra runtime as the `system` message. The user prompt is never mixed into it.
+All live providers send the same system prompt (`src/providers/prompt.js`): Gemini as
+`systemInstruction`, xAI and the Mastra runtime as the `system` message. It carries
+the persona's whole Role, its Rules & Constraints and Boundaries with every `###`
+subsection, and last the Refusal Criteria, copied verbatim. HTML rule tags are left
+out. The user prompt is never mixed into it.
 
 ### Failure handling
 

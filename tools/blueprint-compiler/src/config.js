@@ -25,15 +25,17 @@ export const loadRuntime = (env = process.env) => env.NOEMI_RUNTIME?.trim() || "
 export const modelKey = (model) => String(model).trim().replace(/^[\w.-]+\//, "");
 
 // Price table: USD per MILLION tokens, keyed by model id (any `vendor/` prefix is
-// ignored). Checked against the providers' published list prices in Nov 2026.
-// Add models here or, without editing code, set NOEMI_PRICE_TABLE to JSON of the
-// same shape (entries there replace entries here):
-//   {"<model id>":{"inputPerMTok":0.3,"outputPerMTok":2.5}}
+// ignored). Three layers, later wins:
+//   1. DEFAULT_PRICES below: the fallback when the gateway's prices can't be read.
+//   2. The gateway's own prices (providers/catalogue.js), read before each live
+//      run unless NOEMI_PRICE_SOURCE=table. This is what keeps prices current.
+//   3. NOEMI_PRICE_TABLE, JSON of the same shape, for a deliberate override:
+//        {"<model id>":{"inputPerMTok":0.3,"outputPerMTok":2.5}}
 // A model with no entry costs 0 in the scoreboard, and is refused outright while
 // a daily cap is set. Known gaps: one flat rate per model, so cached-input
 // discounts and xAI's higher rate above 200K-token prompts are not modelled.
-// REVIEW ON 2027-01-01: Gemini 3.8 Flash's introductory price ends 2026-12-31 and
-// doubles to $1.50 / $7.50.
+// The defaults were the gateway's list prices in Nov 2026; Gemini 3.8 Flash's
+// introductory price ends 2026-12-31, which the gateway's prices pick up.
 export const DEFAULT_PRICES = {
   "mock-hello-world": { inputPerMTok: 0, outputPerMTok: 0 },
   "gemini-3.8-flash": { inputPerMTok: 0.75, outputPerMTok: 3.75 },
@@ -49,18 +51,33 @@ function priceError(message) {
 const validPrice = (v) =>
   v && typeof v === "object" && [v.inputPerMTok, v.outputPerMTok].every((n) => Number.isFinite(n) && n >= 0);
 
+// Where live prices come from: `gateway` (default) reads them from the gateway
+// before each live run; `table` uses only DEFAULT_PRICES and NOEMI_PRICE_TABLE,
+// for offline work and tests. Same call-time rule; empty means unset.
+export const PRICE_SOURCES = ["gateway", "table"];
+export function loadPriceSource(env = process.env) {
+  const source = env.NOEMI_PRICE_SOURCE?.trim() || "gateway";
+  if (!PRICE_SOURCES.includes(source)) {
+    throw priceError(`NOEMI_PRICE_SOURCE must be one of: ${PRICE_SOURCES.join(", ")}.`);
+  }
+  return source;
+}
+
 /**
  * The price table as a Map of modelKey -> { inputPerMTok, outputPerMTok }.
+ * gatewayPrices, when given, is the gateway's price Map (catalogue.js) and
+ * replaces the defaults; NOEMI_PRICE_TABLE replaces both.
  * Same call-time rule as above. Throws code PROVIDER_CONFIG on a bad
  * NOEMI_PRICE_TABLE; the message never repeats the value.
  */
-export function loadPriceTable(env = process.env) {
+export function loadPriceTable(env = process.env, gatewayPrices = null) {
   const table = new Map();
   const add = (model, price) => table.set(modelKey(model), {
     inputPerMTok: price.inputPerMTok,
     outputPerMTok: price.outputPerMTok,
   });
   for (const [model, price] of Object.entries(DEFAULT_PRICES)) add(model, price);
+  for (const [model, price] of gatewayPrices ?? []) add(model, price);
 
   const raw = env.NOEMI_PRICE_TABLE?.trim();
   if (!raw) return table;
@@ -243,6 +260,7 @@ export function loadServerConfig(env = process.env) {
   // A bad price table stops the server at startup, not on the first run.
   try {
     loadPriceTable(env);
+    loadPriceSource(env);
   } catch (err) {
     throw serverError(err.message);
   }

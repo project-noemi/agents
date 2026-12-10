@@ -5,6 +5,7 @@ import { resolveBlueprint } from "./resolve.js";
 import {
   loadLoaderConfig,
   loadModelPolicy,
+  loadPriceSource,
   loadPriceTable,
   loadResolverConfig,
   modelKey,
@@ -17,16 +18,17 @@ import { loadRegistry } from "./loaders/registry.js";
 import { runMock } from "./providers/mock.js";
 import {
   runGemini,
-  gatewayModelId as geminiModelId,
+  resolveModelId as geminiModelId,
   TIMEOUT_VAR as GEMINI_TIMEOUT_VAR,
 } from "./providers/gemini.js";
 import {
   runXai,
-  gatewayModelId as xaiModelId,
+  resolveModelId as xaiModelId,
   TIMEOUT_VAR as XAI_TIMEOUT_VAR,
 } from "./providers/xai.js";
-import { runMastra, loadMastraConfig } from "./runtime/mastra.js";
+import { runMastra } from "./runtime/mastra.js";
 import { loadGatewayConfig } from "./providers/gateway.js";
+import { loadCatalogue } from "./providers/catalogue.js";
 import { costUsd } from "./pricing.js";
 import {
   isFallbackError,
@@ -37,9 +39,10 @@ import {
 // Provider = which model answers.
 // Runtime = how the model is called.
 const DIRECT = { mock: runMock, gemini: runGemini, xai: runXai };
+// resolveModelId is async: Gemini's model is discovered from the gateway.
 const LIVE = {
-  gemini: { timeoutVar: GEMINI_TIMEOUT_VAR, modelId: geminiModelId },
-  xai: { timeoutVar: XAI_TIMEOUT_VAR, modelId: xaiModelId },
+  gemini: { timeoutVar: GEMINI_TIMEOUT_VAR, resolveModelId: geminiModelId },
+  xai: { timeoutVar: XAI_TIMEOUT_VAR, resolveModelId: xaiModelId },
 };
 
 const isProviderError = (e) =>
@@ -141,9 +144,13 @@ export async function compileSource(markdown, source, opts = {}) {
     };
   }
 
+  // Checked here so a bad setting fails before anything runs. The table is
+  // rebuilt with the gateway's prices once the provider chain is known.
   let prices;
+  let priceSource;
   try {
     prices = loadPriceTable();
+    priceSource = loadPriceSource();
   } catch (err) {
     return {
       ok: false,
@@ -158,6 +165,15 @@ export async function compileSource(markdown, source, opts = {}) {
   // What was streamed and by whom, so a run that fails mid-answer can be priced.
   let streamedChars = 0;
   let answering = null;
+  let answeringModel = null;
+
+  // Each live provider's model, resolved at most once per run. A failure to
+  // resolve is that provider's failure, so it goes through fallback like any other.
+  const models = new Map();
+  const modelFor = (name) => {
+    if (!models.has(name)) models.set(name, LIVE[name].resolveModelId());
+    return models.get(name);
+  };
 
   const emitToken = (text) => {
     if (typeof text !== "string" || text.length === 0) return;
@@ -171,16 +187,21 @@ export async function compileSource(markdown, source, opts = {}) {
       name,
       async (input) => {
         answering = name;
+        answeringModel = null;
         try {
+          const model = LIVE[name] ? await modelFor(name) : undefined;
+          answeringModel = model ?? null;
+
           if (runtime === "mastra" && LIVE[name]) {
             return await runMastra(ir, input, {
               provider: name,
-              ...LIVE[name],
+              timeoutVar: LIVE[name].timeoutVar,
+              modelId: () => model,
               ...(typeof opts.onToken === "function" ? { onToken: emitToken } : {}),
             });
           }
 
-          return await run(ir, input, { onToken: emitToken });
+          return await run(ir, input, { onToken: emitToken, model });
         } catch (err) {
           // Also guard against providers that fail to mark their own stream
           // errors. The compiler is the final authority on fallback safety.
@@ -198,29 +219,39 @@ export async function compileSource(markdown, source, opts = {}) {
   );
 
   // Validate the whole provider chain and its configuration before starting.
-  const preflight = (name) => {
-    const live = LIVE[name];
-    if (!live) return;
+  const preflight = async () => {
+    const live = providerOrder({ preferred, fallbacks, providers }).filter((name) => LIVE[name]);
+    for (const name of live) loadGatewayConfig({ timeoutVar: LIVE[name].timeoutVar });
+    if (!live.length) return;
 
-    if (opts.requirePrice && !prices.has(modelKey(live.modelId()))) {
-      const err = new Error(
-        `No price for model "${modelKey(live.modelId()).slice(0, 60)}". Add it to NOEMI_PRICE_TABLE before using a spending cap.`,
-      );
-      err.code = "PROVIDER_CONFIG";
-      throw err;
+    // Price with what the gateway charges now. If its prices can't be read, the
+    // built-in table stands in; usually the gateway is down and the run fails anyway.
+    // One try only: the run's own calls already retry, and waiting twice helps no one.
+    if (priceSource === "gateway") {
+      try {
+        const config = loadGatewayConfig({ timeoutVar: LIVE[live[0]].timeoutVar });
+        const catalogue = await loadCatalogue({ ...config, maxRetries: 0 });
+        prices = loadPriceTable(process.env, catalogue.prices);
+      } catch (err) {
+        if (!isProviderError(err)) throw err;
+      }
     }
 
-    if (runtime === "mastra") {
-      loadMastraConfig(live);
-    } else {
-      loadGatewayConfig({ timeoutVar: live.timeoutVar });
+    if (!opts.requirePrice) return;
+    for (const name of live) {
+      const model = await modelFor(name);
+      if (!prices.has(modelKey(model))) {
+        const err = new Error(
+          `No price for model "${modelKey(model).slice(0, 60)}". Add it to NOEMI_PRICE_TABLE before using a spending cap.`,
+        );
+        err.code = "PROVIDER_CONFIG";
+        throw err;
+      }
     }
   };
 
   try {
-    for (const name of providerOrder({ preferred, fallbacks, providers })) {
-      preflight(name);
-    }
+    await preflight();
   } catch (err) {
     if (!isProviderError(err)) throw err;
 
@@ -266,7 +297,7 @@ export async function compileSource(markdown, source, opts = {}) {
     if (!isProviderError(err)) throw err;
 
     const usage = emittedOutput && answering
-      ? estimateFailedUsage({ model: LIVE[answering]?.modelId(), markdown, prompt, streamedChars }, prices)
+      ? estimateFailedUsage({ model: answeringModel ?? undefined, markdown, prompt, streamedChars }, prices)
       : null;
 
     return {

@@ -4,7 +4,7 @@ import { buildMastraAgent, loadMastraConfig, normalizeError, runMastra } from ".
 import { compileSource } from "../src/compile.js";
 import { isFallbackError } from "../src/providers/fallback.js";
 import { gatewayModelId as xaiModelId } from "../src/providers/xai.js";
-import { gatewayModelId as geminiModelId } from "../src/providers/gemini.js";
+import { resolveModelId as geminiModelId } from "../src/providers/gemini.js";
 import { parseBlueprint } from "../src/parse.js";
 import { persona } from "./helpers/persona.js";
 import { withEnv } from "./helpers/fake-network.js";
@@ -16,13 +16,16 @@ const ir = parseBlueprint(persona({ rules: `1. Be safe.\n\n### Refusal Criteria\
 });
 const src = { kind: "file", ref: "in-memory.md" };
 
-// The runtime takes its model and timeout from the chosen provider.
+// The runtime takes its model and timeout from the chosen provider. Gemini's
+// model is resolved (and may be discovered) before the runtime starts, so the
+// runtime only ever sees the result.
 const xai = { provider: "xai", timeoutVar: "XAI_TIMEOUT_MS", modelId: xaiModelId };
-const gemini = { provider: "gemini", timeoutVar: "GEMINI_TIMEOUT_MS", modelId: geminiModelId };
+const gemini = { provider: "gemini", timeoutVar: "GEMINI_TIMEOUT_MS", modelId: () => "google/gemini-3.8-flash" };
 
 const clean = {
   NOEMI_PREFERRED_PROVIDER: undefined, NOEMI_FALLBACK_PROVIDERS: undefined, NOEMI_REPO_ROOT: undefined,
-  NOEMI_RUNTIME: undefined, XAI_MODEL: undefined, GEMINI_MODEL: undefined,
+  // Pinned: discovery has its own tests in gemini.test.js.
+  NOEMI_RUNTIME: undefined, XAI_MODEL: undefined, GEMINI_MODEL: "gemini-3.8-flash",
   XAI_TIMEOUT_MS: undefined, GEMINI_TIMEOUT_MS: undefined,
 };
 const key = { AI_GW_API_KEY: "test-key", AI_GW_BASE_URL: undefined };
@@ -39,11 +42,11 @@ test("config: xai target defaults to xai/grok-4.6 on the gateway's /v1 surface",
   assert.equal(c.timeoutMs, 30_000);
 });
 
-test("config: the model comes from the provider's own setting, not a Mastra one", () => {
+test("config: the model comes from the provider's own setting, not a Mastra one", async () => {
   assert.equal(loadMastraConfig(xai, { AI_GW_API_KEY: "k", XAI_MODEL: "grok-4.3" }).model, "xai/grok-4.3");
   assert.equal(loadMastraConfig(gemini, { AI_GW_API_KEY: "k" }).model, "google/gemini-3.8-flash");
   assert.equal(
-    loadMastraConfig(gemini, { AI_GW_API_KEY: "k", GEMINI_MODEL: "google/gemini-3.1-pro-preview" }).model,
+    await geminiModelId({ AI_GW_API_KEY: "k", GEMINI_MODEL: "google/gemini-3.1-pro-preview" }),
     "google/gemini-3.1-pro-preview",
   );
 });
@@ -220,6 +223,13 @@ test("normalize: 2xx statusCode (unreadable body) is a 502; wrapped errors are u
 
 test("normalize: error messages carry the gateway text but are capped", () => {
   assert.ok(normalizeError(apiError(500, "x".repeat(5000))).message.length < 400);
+});
+
+test("normalize: a gateway message that echoes the key loses it", () => {
+  const key = "sk-live-0123456789abcdef";
+  const e = normalizeError(apiError(401, `Invalid proxy server token passed. Received API Key = ${key}`), undefined, key);
+  assert.equal(e.status, 401);
+  assert.ok(!e.message.includes(key) && e.message.includes("[redacted]"), e.message);
 });
 
 test("run: a missing key fails before Mastra is touched", async () => {

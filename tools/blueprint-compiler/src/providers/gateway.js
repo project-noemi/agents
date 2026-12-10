@@ -44,6 +44,18 @@ export function httpError(message, status) {
 }
 
 /**
+ * Gateway error text, safe to keep: at most 300 characters, with the key removed.
+ * A refusal can echo the key it was sent, and error messages reach stderr and the
+ * Studio. The exact key is removed first, then anything shaped like a LiteLLM key
+ * (`sk-...`), before the text is cut, so a cut cannot leave part of a key behind.
+ */
+export function gatewayErrorText(text, apiKey) {
+  let out = String(text ?? "");
+  if (apiKey) out = out.split(apiKey).join("[redacted]");
+  return out.replace(/\bsk-[A-Za-z0-9_-]{6,}/g, "[redacted]").slice(0, 300);
+}
+
+/**
  * The provider returned no usable text or blocked/filtered the response.
  * These errors are not fallback-worthy unless explicitly marked otherwise.
  */
@@ -108,13 +120,15 @@ function readGateway(env) {
  * @param {{ timeoutVar: string }} opts Provider-specific timeout variable.
  */
 export function loadGatewayConfig({ timeoutVar }, env = process.env) {
-  const apiKey = env.AI_GW_API_KEY?.trim();
+  // Same names and order as scripts/model-config.js: the vault holds
+  // AI_GW_API_TOKEN, and AI_GW_API_KEY is accepted as an alias.
+  const apiKey = env.AI_GW_API_TOKEN?.trim() || env.AI_GW_API_KEY?.trim();
 
   if (!apiKey) {
     throw configError(
-      "AI_GW_API_KEY is not set. Inject the NewPush AI gateway virtual key at " +
-        "runtime via `infisical run` or `op run` -- see AGENTS.md. Never place " +
-        "it in a .env file."
+      "AI_GW_API_TOKEN is not set (AI_GW_API_KEY is accepted as an alias). " +
+        "Inject the NewPush AI gateway virtual key at runtime via `infisical run` " +
+        "or `op run` -- see AGENTS.md. Never place it in a .env file."
     );
   }
 
@@ -190,7 +204,7 @@ export async function postJson(url, body, config, label) {
       const text = await response.text().catch(() => "");
 
       throw httpError(
-        `NewPush AI gateway (${label}) returned ${response.status}: ${text.slice(0, 300)}`,
+        `NewPush AI gateway (${label}) returned ${response.status}: ${gatewayErrorText(text, config.apiKey)}`,
         response.status
       );
     }
@@ -247,7 +261,7 @@ export async function postSse(url, body, config, label, onEvent) {
         const text = await response.text().catch(() => "");
 
         throw httpError(
-          `NewPush AI gateway (${label}) returned ${response.status}: ${text.slice(0, 300)}`,
+          `NewPush AI gateway (${label}) returned ${response.status}: ${gatewayErrorText(text, config.apiKey)}`,
           response.status
         );
       }

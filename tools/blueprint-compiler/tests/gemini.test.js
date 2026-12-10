@@ -30,7 +30,7 @@ test("missing AI_GW_API_KEY fails closed without ever calling fetch", async () =
         await assert.rejects(
           () => runGemini(ir, "hello"),
           (err) => {
-            assert.match(err.message, /AI_GW_API_KEY is not set/);
+            assert.match(err.message, /AI_GW_API_TOKEN is not set/);
             assert.equal(err.code, "PROVIDER_CONFIG");
             assert.equal(Number.isInteger(err.status), false);
             assert.notEqual(err.name, "TypeError");
@@ -44,7 +44,7 @@ test("missing AI_GW_API_KEY fails closed without ever calling fetch", async () =
 
 test("a successful call returns the mock.js-shaped result with real usage", async () => {
   await withEnv(
-    { AI_GW_API_KEY: "test-key", AI_GW_BASE_URL: undefined, GEMINI_MODEL: undefined },
+    { AI_GW_API_KEY: "test-key", AI_GW_BASE_URL: undefined, GEMINI_MODEL: "gemini-3.8-flash" },
     () =>
       withFetch(
         async (url, init) => {
@@ -101,7 +101,7 @@ test("a google/-prefixed model is sent bare on the Google-native surface", async
 test("AI_GW_BASE_URL overrides the gateway origin", async () => {
   const fake = recordFetch(async () => geminiSse(geminiBody("ok")));
   await withEnv(
-    { AI_GW_API_KEY: "test-key", AI_GW_BASE_URL: "https://gw.example.test/", GEMINI_MODEL: undefined },
+    { AI_GW_API_KEY: "test-key", AI_GW_BASE_URL: "https://gw.example.test/", GEMINI_MODEL: "gemini-3.8-flash" },
     () =>
       withFetch(fake, async () => {
         await runGemini(ir, "hello");

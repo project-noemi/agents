@@ -96,8 +96,8 @@ A business that installs only one of them has half a perimeter. The workshop's t
 
 ## Sources
 
-All from Balázs's personal Gmail, to balazs@ivankaynagy.com:
+Pinata's published announcements:
 
-- Pinata, "Announcing the 1Claw Agent Template," 21 April 2026
-- Pinata, "Introducing Doorman," 20 October 2026 (for the Doorman pairing in section 6)
-- Pinata, "How we trained a small model to tell a prompt injection from a quote," 26 October 2026 (for the Doorman pairing in section 6)
+- Pinata, ["Announcing the 1Claw Agent Template,"](https://pinata.cloud/blog/announcing-the-1claw-agent-template/) 21 April 2026
+- Pinata, ["Introducing Doorman,"](https://pinata.cloud/blog/introducing-doorman-bring-security-to-where-your-agents-already-work/) 20 October 2026 (for the Doorman pairing in section 6)
+- Pinata, ["How we trained a small model to tell a prompt injection from a quote,"](https://pinata.cloud/blog/how-we-trained-a-small-model-to-tell-a-prompt-injection-from-a-quote/) 20 October 2026 (for the Doorman pairing in section 6)

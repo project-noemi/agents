@@ -88,6 +88,44 @@ jobs:
             exit 1
           fi
 
+  blueprint-compiler:
+    # tools/blueprint-compiler is its own package with its own tests, which the
+    # root `npm test` does not run. Run them here, with the Studio's type check
+    # and tests. No secrets: every test fakes the gateway.
+    name: Blueprint Compiler and Studio Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: tools/blueprint-compiler
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+
+      - name: Install compiler dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Run compiler tests
+        run: npm test
+
+      - name: Install Studio dependencies
+        working-directory: tools/blueprint-compiler/studio
+        run: npm ci --no-audit --no-fund
+
+      - name: Type-check Studio
+        working-directory: tools/blueprint-compiler/studio
+        run: npx tsc -b --noEmit
+
+      - name: Run Studio tests
+        working-directory: tools/blueprint-compiler/studio
+        run: npm test
+
   sync-upstream-regression:
     name: Sync-Upstream Regression Harness
     needs: validate-fast

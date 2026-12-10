@@ -130,7 +130,7 @@ test("parse: headings named __proto__, constructor and toString are ordinary sec
 });
 
 test("compile: a valid persona with an extra \"## constructor\" heading still compiles", async () => {
-  const md = readFileSync(fixture("architect.core.md"), "utf8") + "\n## constructor\nNot special.\n";
+  const md = `${readFileSync(fixture("architect.core.md"), "utf8")}\n## constructor\nNot special.\n`;
   const result = await compileText(md, { repoRoot, provider: "mock" });
   assert.equal(result.ok, true, JSON.stringify(result.errors));
 });

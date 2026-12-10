@@ -54,4 +54,4 @@ const server = http.createServer((req, res) => {
   });
 });
 
-server.listen(Number(port), "127.0.0.1", () => console.log(`fake gateway on http://127.0.0.1:${port}` + (fail ? ` (always ${fail})` : "")));
+server.listen(Number(port), "127.0.0.1", () => console.log(`fake gateway on http://127.0.0.1:${port}${fail ? ` (always ${fail})` : ""}`));

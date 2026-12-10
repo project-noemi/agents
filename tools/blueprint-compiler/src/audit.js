@@ -141,4 +141,4 @@ export function auditFromRequest(req, r) {
 }
 
 export const writeAudit = (record, stream = process.stderr) =>
-  stream.write(JSON.stringify(record) + "\n");
+  stream.write(`${JSON.stringify(record)}\n`);

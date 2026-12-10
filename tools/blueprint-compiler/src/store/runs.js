@@ -89,7 +89,7 @@ export function createRunStore({ dir, maxRuns = DEFAULT_MAX_RUNS }) {
       lock(async () => {
         await ensureDir(dir);
         const kept = [...(await readAll()), record].slice(-maxRuns);
-        await writeAtomic(dir, FILE, kept.map((r) => JSON.stringify(r)).join("\n") + "\n");
+        await writeAtomic(dir, FILE, `${kept.map((r) => JSON.stringify(r)).join("\n")}\n`);
       }),
 
     /** Newest first. */

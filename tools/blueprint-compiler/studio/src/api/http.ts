@@ -45,7 +45,7 @@ async function* readEvents<E = StreamEvent>(res: Response): AsyncGenerator<E> {
     const { value, done } = await reader.read()
     if (done) break
     buffer += value
-    let end
+    let end: number
     while ((end = buffer.indexOf('\n\n')) !== -1) {
       const block = buffer.slice(0, end)
       buffer = buffer.slice(end + 2)

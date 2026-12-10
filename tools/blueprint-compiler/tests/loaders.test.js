@@ -166,7 +166,7 @@ test("registry: anything that could add a segment, query, or host is refused", (
   const bad = ["", "architect", "a/b/c", "../x", "coding/../x", "Coding/architect", "coding/Arch", "coding\\architect",
     "/coding/architect", "coding/architect/", "coding/architect@", "coding/architect@../x", "coding/architect@v/1",
     "coding/architect@v1?x=1", "coding/architect@v1#f", "coding/architect@.hidden", "coding/architect@a b",
-    "coding/architect\n@v1", `coding/${"a".repeat(65)}`, "coding/architect@" + "v".repeat(65), "https://evil.test/x"];
+    "coding/architect\n@v1", `coding/${"a".repeat(65)}`, `coding/architect@${"v".repeat(65)}`, "https://evil.test/x"];
   for (const input of bad) {
     assert.throws(() => parseRegistryRef(input), (e) => e.code === "LOAD", JSON.stringify(input));
   }

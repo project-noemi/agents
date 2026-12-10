@@ -6,10 +6,7 @@ import { compileFile } from "../src/compile.js";
 import {
   withEnv,
   withFetch,
-  jsonResponse,
   errorResponse,
-  geminiBody,
-  xaiBody,
   routeFetch,
   GATEWAY_GEMINI,
   GATEWAY_XAI,

@@ -48,7 +48,7 @@ export function createSpendLedger({ dir, timeZone = "UTC", now = Date.now }) {
         if (!Number.isFinite(usd) || usd <= 0) return;
         const cur = await read();
         await ensureDir(dir);
-        await writeAtomic(dir, FILE, JSON.stringify({ day: cur.day, usd: cur.usd + usd }) + "\n");
+        await writeAtomic(dir, FILE, `${JSON.stringify({ day: cur.day, usd: cur.usd + usd })}\n`);
       }),
   };
 }

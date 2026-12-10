@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
-import { compileFile } from "../src/compile.js";
+import { compileFile, compileText } from "../src/compile.js";
+import { readFileSync } from "node:fs";
 import { parseBlueprint } from "../src/parse.js";
 import { validateBlueprint } from "../src/validate.js";
 import { withEnv } from "./helpers/fake-network.js";
@@ -96,3 +97,40 @@ test("a misspelled preferred provider fails closed even when a fallback is confi
   });
 });
 
+
+// Ported from develop (5abc645, 2334d09). Headings that name Object.prototype
+// members must be stored as ordinary sections: "## constructor" used to crash
+// the parser ("buckets[current].push is not a function").
+
+// Reads an own property without the __proto__ accessor, so a heading named
+// "__proto__" is checked as stored data rather than as the object's prototype.
+const ownValue = (obj, key) => Object.getOwnPropertyDescriptor(obj, key)?.value;
+
+test("parse: headings named __proto__, constructor and toString are ordinary sections", () => {
+  const md = [
+    "# Test — Agent", "",
+    "## Role", "Test role", "",
+    "## __proto__", "First malicious", "",
+    "## constructor", "Second malicious", "",
+    "## toString", "Third malicious", "",
+    "## Tone", "Test tone",
+  ].join("\n");
+
+  const ir = parseBlueprint(md, { source: { kind: "file", ref: "test.md" } });
+
+  assert.equal(ownValue(ir.sections, "__proto__"), "First malicious");
+  assert.equal(ownValue(ir.sections, "constructor"), "Second malicious");
+  assert.equal(ownValue(ir.sections, "toString"), "Third malicious");
+  assert.equal(ir.sections.Role, "Test role");
+  assert.equal(ir.sections.Tone, "Test tone");
+  // Object.prototype was not touched.
+  assert.equal(Object.getPrototypeOf(Object.prototype), null);
+  assert.equal(typeof Object.prototype.constructor, "function");
+  assert.equal(({}).toString(), "[object Object]");
+});
+
+test("compile: a valid persona with an extra \"## constructor\" heading still compiles", async () => {
+  const md = readFileSync(fixture("architect.core.md"), "utf8") + "\n## constructor\nNot special.\n";
+  const result = await compileText(md, { repoRoot, provider: "mock" });
+  assert.equal(result.ok, true, JSON.stringify(result.errors));
+});

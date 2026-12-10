@@ -247,10 +247,10 @@ AGENT_GH_TOKEN=... GITHUB_REPOSITORY=project-noemi/agents \
 
 | Verdict | What you do |
 |---|---|
-| `WAIT_CHECKS` | Nothing — `--poll` handles it. |
+| `WAIT_CHECKS` | Nothing — `--poll` handles it. This includes waiting for the per-stage AI review checks (`AI Review (all gates)`) on the head commit; auto-merge is never armed without them. |
 | `RETRIGGERED` | The review was missing (e.g. a GitHub outage); the gate close/reopened the PR to re-fire it. Keep polling. |
 | `REMEDIATE` | The review verdict is failing. You get **exactly one** fix round: address the findings at their **root cause** — you may NOT delete or weaken any test, assertion, or check to pass (Mender rules, `agents/coding/mender/core.md`). Push, then re-run the gate **with `--remediation-attempted`**. |
-| `ARMED_AUTOMERGE` | Stop. Auto-merge is armed; a human code-owner approval completes the merge. Report the PR as ready in your summary. |
+| `ARMED_AUTOMERGE` | Stop. The review verdict passed, all four AI review stages passed for the head commit, and checks are green; auto-merge is armed; a human code-owner approval completes the merge. Report the PR as ready in your summary. |
 | `DRAFT_HELD` | Stop, whatever the checks say. The PR is a **draft the machine identity did not author**, so the gate declined to act on it *at all* — it will not reopen it, will not order commits onto it, will not file an issue against it, and will not take it out of draft. Draft is the author's not-ready signal and it outranks you. Report the verdict and name the author who must mark it ready. Do **not** mark it ready yourself even if your credentials allow it: that is exactly the automation-overrides-a-human move this verdict exists to prevent. If your own PRs keep landing here, the cause is the `AGENT_GH_TOKEN` injection gap (Clarification [2026-08-09]) — your PR is authored by a human account instead of `noemi-agent`; injecting the token makes your drafts bot-authored and this verdict stops occurring. |
 | `ESCALATED` | Stop. The gate filed a `doc-run-escalation` issue. Do not retry, do not merge, do not work around it. |
 | `PR_CLOSED` | Stop. A human closed the PR — that closure is a decision, not an outage. Never reopen it. |
@@ -260,6 +260,14 @@ Rationale: your merges previously happened by admin bypass with zero approvals
 and no review verdict consulted — the Admin Override Watch flags every such
 event. The gate converts your finish into a governed one: passing review +
 green checks + a human approval.
+
+### Pushing to a Branch Others Also Write To
+
+An open PR branch can gain commits you did not write: a remediation session started from the reviewer's drafted fix request, a fix round, or a human's fix. A push that ignores them deletes their work without a trace in the PR. Before every push to an open PR branch:
+
+1. Fetch and compare: `git fetch origin <branch>`, then `git log HEAD..origin/<branch>`.
+2. If the remote has commits your work does not include, build on them (rebase or merge onto them) instead of overwriting them. Where your work replaces one of them, keep anything it covers that yours does not, and say in the PR thread what was replaced and why.
+3. Never `git push --force`. When a history rewrite is unavoidable on a branch outside a stack, pin the lease to the exact remote head you inspected in step 1: `git push --force-with-lease=<branch>:<inspected-sha>`. A bare `--force-with-lease` compares against whatever the last fetch recorded, so a fetch made after your inspection, by you or by an editor in the background, silently widens it. A rejected lease means someone pushed since you looked: fetch and start again at step 1. Stacked branches keep using `gh stack sync` or `gh stack rebase` (below).
 
 ### Native GitHub stacked PRs
 

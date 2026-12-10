@@ -21,6 +21,21 @@ Do not paste the key into chat. Do not commit it.
 
 Header: `Authorization: Bearer sk-...`
 
+Every client in this repository also sends:
+
+- `Accept: application/json`
+- `User-Agent: noemi-reviewer/<package.json version> (+https://github.com/<owner>/<repo>)`
+
+`<owner>/<repo>` is `GITHUB_REPOSITORY` when that value is a single-line
+`owner/repo` slug, and `project-noemi/agents` otherwise. `scripts/gateway-http.js`
+builds both headers for the OpenAI-compatible client (`scripts/model-chat.js`,
+used by the reviewer, the writer, and the critic), for `GET /v1/models`, and
+for the reviewer's raw `generateContent` POST. Node's `https.request` sends
+neither header on its own. The gateway's OWASP ruleset stays active behind
+Cloudflare and answers that shape with an HTML 403 (`Attention Required`).
+Global `fetch` is a different path: it supplies its own User-Agent, which is
+why `GET /v1/models` can succeed in the same run.
+
 ## OpenAI-compatible surface (Grok and Gemini)
 
 | | |
@@ -58,7 +73,9 @@ forwards `response_format` raw, and Vertex returns 400 `Unknown name "type" at
 
 ```bash
 curl -sS "https://ai-gw.newpush.com/v1/models" \
-  -H "Authorization: Bearer $AI_GW_API_TOKEN"
+  -H "Authorization: Bearer $AI_GW_API_TOKEN" \
+  -H "Accept: application/json" \
+  -H "User-Agent: noemi-reviewer/0.0.0 (+https://github.com/project-noemi/agents)"
 ```
 
 ## Google-native surface (Gemini only)
@@ -78,16 +95,21 @@ Do not pin `gemini-3.6-flash` or `gemini-3.7-flash`.
 |---|---|
 | 400 | Rejected parameter. `max_completion_tokens` without `allowed_openai_params` is this case for `xai/grok-4.6` |
 | 401 | Missing or invalid virtual key |
-| 403 | Model not allowed on the key/team, or budget/RPM/TPM exhausted |
+| 403 JSON | Model not allowed on the key/team, or budget/RPM/TPM exhausted. Reported as `budget-or-forbidden` |
+| 403 HTML (`Attention Required`, Cloudflare) | WAF challenge. Reported as `cloudflare-challenge` with `cf-ray` and `server` when those response headers are present. The HTML page is not logged. This is not a LiteLLM budget or model-access refusal |
 | 422 / 429 / 400 with `type: budget_exceeded` | Budget spent. The status depends on the LiteLLM release |
 | 429 | Rate limited — back off |
 | 5xx | Retry with jitter |
 
-`scripts/model-chat.js` reports a 403, and any refusal whose body type is
+`scripts/model-chat.js` reports a JSON 403, and any refusal whose body type is
 `budget_exceeded` or `*_model_access_denied`, as `budget-or-forbidden` with
-status 403. Callers stop on it and do not retry or re-queue. It also sends
-`x-litellm-timeout` so the gateway does not cut a long Gemini Pro call at its
-600-second default before the client's own inactivity timeout.
+status 403. An HTML Cloudflare challenge is `cloudflare-challenge` at the same
+HTTP status: the message names `cf-ray` and `server` when present and does not
+include the page or the virtual key. A 403 of either kind is not retried.
+The client also sends `x-litellm-timeout` so the gateway does not cut
+a long Gemini Pro call at its 600-second default before the client's own
+inactivity timeout. On any other non-2xx response, `cf-ray` and `server` are
+appended when the response sent them.
 
 This virtual key is not an xAI or Google credential. Do not open tickets with
 those providers using it.

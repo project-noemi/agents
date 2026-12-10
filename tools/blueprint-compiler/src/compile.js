@@ -239,7 +239,17 @@ export async function compileSource(markdown, source, opts = {}) {
 
     if (!opts.requirePrice) return;
     for (const name of live) {
-      const model = await modelFor(name);
+      let model;
+      try {
+        model = await modelFor(name);
+      } catch (err) {
+        // The model can't be looked up now (the gateway is down, say). That
+        // provider's own call gets the same failure and falls back from there,
+        // so the rest of the chain still runs. Anything else, such as a retired
+        // GEMINI_MODEL pin, still stops the run here.
+        if (isFallbackError(err)) continue;
+        throw err;
+      }
       if (!prices.has(modelKey(model))) {
         const err = new Error(
           `No price for model "${modelKey(model).slice(0, 60)}". Add it to NOEMI_PRICE_TABLE before using a spending cap.`,

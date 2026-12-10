@@ -36,6 +36,11 @@ Turn raw, untrusted inbound events into clean, classified, and fully traceable d
 - **Inputs:** JSON payloads delivered by webhook (`id`, `data`, optional `source`), workflow and webhook definitions, API integration specs, environment variable templates, and database (Data Table) configuration parameters.
 - **Files:** Workflow JSON exports, error-handler workflow exports, container configuration, environment variable templates, and automation scripts under `docs/n8n-workflows/`.
 - **State:** Ephemeral execution state during a run (no memory between records). Persistent state is limited to the audit log table, which contains identifiers, statuses, categories, and short error summaries, never raw payloads, secrets, or PII.
+- **Personal Data Flows & Retention:**
+  - **What:** inbound payloads (orders, contact-form messages) can contain names, email addresses, phone numbers, and free-text messages.
+  - **Where it goes:** the record goes to the Google Gemini API for classification and summary, and to the configured downstream HTTP endpoint for delivery. Discord alerts carry only IDs, status, and a generic error category.
+  - **Minimization:** send only the fields needed for classification; summaries must be PII-free. The audit table stores IDs, statuses, categories, and 200-character error summaries, but never raw payloads.
+  - **Retention:** no payload is persisted by DocFlow itself. Audit-table retention is set by the deploying organization. Before sending real personal data, the deploying organization confirms provider terms (no-training, shortest retention) and a data-processing agreement with Gemini and the downstream system.
 
 ## Boundaries
 - **Always:** Validate JSON schemas and test every error branch before deployment; keep audit records free of secrets, credentials, and PII; use placeholders for IDs and credentials in shared templates.
@@ -96,6 +101,8 @@ Audit logs must exclude secrets, credentials, and PII. The `inputs` field stays 
 ## Files of Interest
 - `docs/n8n-workflows/docflow-agent.json`
 - `docs/n8n-workflows/docflow-error-handler.json`
-- `docs/n8n-workflows/docflow_audit_log`
 - `docs/n8n-workflows/docflow-readme.md`
+- `docs/n8n-workflows/docflow-test-page.html`
+
+These four files arrive with #849.
 

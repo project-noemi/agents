@@ -1,0 +1,591 @@
+{
+  "name": "Advanced Ticket Router",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "advanced-ticket-router",
+        "options": {
+          "responseCode": {
+            "values": {}
+          }
+        }
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.3,
+      "position": [
+        0,
+        0
+      ],
+      "id": "e11b0272-5587-4bd2-99ff-12dcb25568ad",
+      "name": "Webhook"
+    },
+    {
+      "parameters": {
+        "jsCode": "const body = $input.first().json.body;\nconst tickets = Array.isArray(body) ? body : [body];\n\nreturn tickets.map(ticket => {\n  ticket = ticket ?? {};\n\n  const ticket_id = Number(ticket.ticket_id);\n  const name = String(ticket.name ?? \"\").trim();\n  const message = String(ticket.message ?? \"\").trim();\n  const priority = String(ticket.priority ?? \"\")\n    .trim().toLowerCase();\n\n  const valid =\n    Number.isInteger(ticket_id) &&\n    ticket_id > 0 &&\n    name !== \"\" &&\n    message !== \"\" &&\n    [\"high\", \"normal\", \"low\"].includes(priority);\n\n  return {\n    json: {\n      ticket_id,\n      name,\n      message,\n      priority,\n      valid\n    },\n    pairedItem: { item: 0 }\n  };\n});"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        0
+      ],
+      "id": "7b190a37-4eaf-451b-b5a3-dbf73b5a1373",
+      "name": "Batch Processing"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "f788b6cf-6154-4bc1-bbc8-ac99680101b3",
+              "leftValue": "={{ $json.valid }}",
+              "rightValue": "high",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        448,
+        0
+      ],
+      "id": "2f78520c-3b10-4607-a110-e7e429e1196e",
+      "name": "Validate Ticket"
+    },
+    {
+      "parameters": {
+        "url": "https://jsonplaceholder.typicode.com/users/1",
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 5
+            }
+          },
+          "timeout": 10000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        672,
+        -96
+      ],
+      "id": "38ab1010-e519-45a6-b392-3e2da0414e14",
+      "name": "Get Assigned User",
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "9fca0f61-9a84-4586-8132-e4eb2b1bee06",
+              "name": "ticket_id",
+              "value": "={{ $('Batch Processing').item.json.ticket_id}}",
+              "type": "number"
+            },
+            {
+              "id": "431bc6cc-ff14-4d2b-b98d-f73eccf9725b",
+              "name": "name",
+              "value": "={{ $('Batch Processing').item.json.name }}",
+              "type": "string"
+            },
+            {
+              "id": "199b2d3e-1d23-437a-ab71-72db7eee7f76",
+              "name": "message",
+              "value": "={{ $('Batch Processing').item.json.message }}",
+              "type": "string"
+            },
+            {
+              "id": "84f69197-351f-4344-9162-07d25e2b8280",
+              "name": "priority",
+              "value": "={{ $('Batch Processing').item.json.priority }}",
+              "type": "string"
+            },
+            {
+              "id": "c84a8396-12ca-4a91-821a-9fe9ce9719aa",
+              "name": "assigned_to",
+              "value": "={{ $json.name }}",
+              "type": "string"
+            },
+            {
+              "id": "40ac062b-375f-485b-9c68-0d51e3bef679",
+              "name": "category",
+              "value": "={{ $('Batch Processing').item.json.priority === 'high' ? 'urgent' : 'normal' }}",
+              "type": "string"
+            },
+            {
+              "id": "5ff9fa2d-a902-4d24-ac07-190bbb06a427",
+              "name": "status",
+              "value": "processed",
+              "type": "string"
+            },
+            {
+              "id": "f05855be-7ce7-4ba1-affb-54281f3d1ffb",
+              "name": "processed_at",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        896,
+        -192
+      ],
+      "id": "8f3f4486-0d22-4b16-9b79-126624a47c4d",
+      "name": "Prepare Results"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_SPREADSHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Tickets",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "ticket_id",
+              "displayName": "ticket_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "name",
+              "displayName": "name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "message",
+              "displayName": "message",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "priority",
+              "displayName": "priority",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "assigned_to",
+              "displayName": "assigned_to",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "category",
+              "displayName": "category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "processed_at",
+              "displayName": "processed_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "useAppend": true
+        }
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1088,
+        -256
+      ],
+      "id": "8632c032-0eb0-4f21-9526-2cff1541b833",
+      "name": "Log Ticket",
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "authentication": "webhook",
+        "content": "=🎫 New ticket received!\n\nTicket ID: {{ $json.ticket_id }}\nName: {{ $json.name }}\nMessage: {{ $json.message }}\nPriority: {{ $json.priority }}\nCategory: {{ $json.category }}\nAssigned to: {{ $json.assigned_to }}\nStatus: {{ $json.status }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.discord",
+      "typeVersion": 2,
+      "position": [
+        1088,
+        -80
+      ],
+      "id": "4175d464-d91f-4b9f-89aa-7242aa61fd69",
+      "name": "Send Notification",
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "341c0046-d6e2-4d0f-b35f-a918a00203e0",
+              "name": "ticket_id",
+              "value": "={{ $json.ticket_id || 'Unknown' }}",
+              "type": "string"
+            },
+            {
+              "id": "4bb5acf0-7169-4354-9961-d89c399cca1c",
+              "name": "error",
+              "value": "Invalid or missing ticket data",
+              "type": "string"
+            },
+            {
+              "id": "74c5275b-c815-4066-a246-39a153f066a0",
+              "name": "source",
+              "value": "Validation",
+              "type": "string"
+            },
+            {
+              "id": "2ca8af2a-8aed-411f-b38b-8f6ae07327f9",
+              "name": "timestamp",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        672,
+        128
+      ],
+      "id": "3686cddf-215f-442a-bc8f-760fda120fc2",
+      "name": "Validation Error"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "d6b1c6a7-875a-4142-b4e5-d3f5357a9962",
+              "name": "ticket_id",
+              "value": "={{ String($('Batch Processing').item.json.ticket_id || 'Unknown') }}",
+              "type": "string"
+            },
+            {
+              "id": "dfd7e019-6d86-4eab-844a-0176520eb3b9",
+              "name": "error",
+              "value": "={{ $json.error?.message || $json.error || 'API request failed' }}",
+              "type": "string"
+            },
+            {
+              "id": "f9028d88-f165-4aa2-8969-0082f9cb1d7c",
+              "name": "source",
+              "value": "External API",
+              "type": "string"
+            },
+            {
+              "id": "3f1a877b-bfb6-491c-898f-45acbb8bf2e2",
+              "name": "timestamp",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        896,
+        0
+      ],
+      "id": "3de4d97c-b01f-4399-8675-641c26b1cf02",
+      "name": "API Error"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_SPREADSHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Errors",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "ticket_id",
+              "displayName": "ticket_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "error",
+              "displayName": "error",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "source",
+              "displayName": "source",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "timestamp",
+              "displayName": "timestamp",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "useAppend": true
+        }
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1136,
+        128
+      ],
+      "id": "37574c0a-5adc-4592-9490-c251b41dec98",
+      "name": "Log Error",
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "return $input.all().map(item => {\n  const log = {\n    status: \"failed\",\n    error: item.json.error?.message\n      || item.json.error\n      || \"Destination failed\",\n    timestamp: new Date().toISOString()\n  };\n\n  console.log(JSON.stringify(log));\n\n  return { json: log };\n});"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1360,
+        -64
+      ],
+      "id": "fe63d59e-b32b-4aa3-8459-dedc647ba5f0",
+      "name": "Fallback Error Log"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Batch Processing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Batch Processing": {
+      "main": [
+        [
+          {
+            "node": "Validate Ticket",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Ticket": {
+      "main": [
+        [
+          {
+            "node": "Get Assigned User",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Validation Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Assigned User": {
+      "main": [
+        [
+          {
+            "node": "Prepare Results",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "API Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Results": {
+      "main": [
+        [
+          {
+            "node": "Send Notification",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Log Ticket",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Notification": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Fallback Error Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validation Error": {
+      "main": [
+        [
+          {
+            "node": "Log Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "API Error": {
+      "main": [
+        [
+          {
+            "node": "Log Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Ticket": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Fallback Error Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Error": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Fallback Error Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "nodeGroups": [],
+  "tags": []
+}

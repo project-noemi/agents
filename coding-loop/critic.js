@@ -28,7 +28,8 @@ const {
 } = require('../scripts/resolve-gemini-model.js');
 const { getAccessToken } = require('../scripts/gcp-token.js');
 const { loadModelConfig, resolveGatewayModel } = require('../scripts/model-config.js');
-const { chatJson, listChatModels } = require('../scripts/model-chat.js');
+const { chatJson, formatModelHttpError, listChatModels } = require('../scripts/model-chat.js');
+const { gatewayHeaders } = require('../scripts/gateway-http.js');
 const { withRetry } = require('../scripts/resilience_helpers.js');
 const { critiquePlan, buildPlanRevisionPrompt } = require('./plan.js');
 const { httpError, modelRetryOptions } = require('./http.js');
@@ -123,17 +124,25 @@ function normalizeModelCritique(reply, structural) {
 async function callGeminiJson({ model, prompt, token, cfg, fetchImpl = fetch }) {
   const res = await fetchImpl(generateUrl(model, cfg), {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    headers: gatewayHeaders({
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    }),
     body: JSON.stringify({
       contents: [{ role: 'user', parts: [{ text: prompt }] }],
       generationConfig: { responseMimeType: 'application/json', temperature: 0 },
     }),
   });
   if (!res.ok) {
-    const err = httpError(`Gemini ${model} → ${res.status}`, res.status);
-    const retryAfter = res.headers && typeof res.headers.get === 'function' ? res.headers.get('retry-after') : null;
-    if (retryAfter) err.headers = { 'retry-after': retryAfter };
-    throw err;
+    let raw = '';
+    try {
+      raw = typeof res.text === 'function' ? await res.text() : '';
+    } catch {
+      raw = '';
+    }
+    throw formatModelHttpError({
+      label: 'Gemini', model, status: res.status, headers: res.headers, raw, apiKey: token,
+    });
   }
   const body = await res.json();
   const text = body && body.candidates && body.candidates[0]

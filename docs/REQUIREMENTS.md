@@ -70,7 +70,7 @@ Reusable skills in `skills/` must include the following required headings:
 The `Audit Log` requirement must include a mandatory JSON shape: `{ "task": "...", "inputs": [], "actions": [], "risks": [], "result": "..." }`. The audit record must explicitly exclude secrets, credentials, and PII.
 
 #### Technical Emission
-Agents must emit their JSON Audit Log to `stderr` separately from the primary user-facing payload (Decision [2026-04-13]).
+Agents must emit their JSON Audit Log to `stderr` separately from the primary user-facing payload (Decision [2026-04-13]). Tools and services using `scripts/audit_logger.js` add a `level` to each record: `warn` for a refusal or failure a person should read, `info` for routine activity.
 
 ### 3. Contract and Generator Drift Must Fail Fast
 
@@ -98,7 +98,7 @@ Agents must emit their JSON Audit Log to `stderr` separately from the primary us
 
 ### 5. Fetch-on-Demand Security Is Non-Negotiable
 
-- Secrets must be stored in a SecretOps platform such as Infisical or 1Password.
+- Secrets must be stored in a SecretOps platform such as Infisical, 1Password, Secret Manager (Google Cloud), or Azure Key Vault.
 - Commands that require credentials must run through `infisical run` or `op run`.
 - Code must read configuration from environment variables in process memory (`process.env`, `os.getenv()`).
 - Local `.env` parsing logic is not an approved pattern in this repository.

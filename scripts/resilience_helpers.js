@@ -47,7 +47,7 @@ async function withRetry(fn, options = {}) {
       if (attempt === maxRetries || !retryIf(err)) {
         throw err;
       }
-      const exponentialDelay = Math.min(baseDelayMs * Math.pow(2, attempt), maxDelayMs);
+      const exponentialDelay = Math.min(baseDelayMs * 2 ** attempt, maxDelayMs);
       const jitter = exponentialDelay * jitterFactor * Math.random();
       const custom = typeof delayFor === 'function' ? delayFor(err, attempt) : undefined;
       const delay = Number.isFinite(custom) && custom >= 0

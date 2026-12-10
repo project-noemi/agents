@@ -165,6 +165,31 @@ use the default `GITHUB_TOKEN`: those are tag/release refs and a plain branch
 push, none of which need the App token's `on: pull_request`-triggering property,
 so the App token's blast radius stays limited to the promotion PR.
 
+### The AI review stage gate (fail closed)
+
+Green CI does not mean the review passed. `AI Review (advisory)` is green
+whenever the review run completes, including when a gate failed or the reviewer
+halted for a human. On 2026-11-24 an audit found three promotions (#771, #783,
+#788) that merged that way. The promotion step therefore runs
+`scripts/ai-review-stage-gate.js`, read from `develop`, against the promotion
+PR's head commit before it enables auto-merge. It waits up to 10 minutes and
+passes only when `AI Review (all gates)` succeeded for that commit. If that
+check is absent, it passes only when all four per-stage checks (premise,
+framing, code, compliance) succeeded.
+
+If the gate is not met (a failed, skipped, halted, timed-out or missing stage,
+or the script itself is missing), the run:
+
+- does not merge, and disables any auto-merge armed by an earlier run
+- leaves the PR open with a comment giving the head commit and the reason
+- writes a warning to the run summary
+- stamps no release
+
+A human reviews the promotion and decides whether to merge it. When a merge
+does go ahead, it is bound to the judged commit with `--match-head-commit`.
+The same rule applies to `scripts/pr-merge-gate.js` (scheduled sessions) and to
+fleet merge paths through `templates/ci/ai-review-gated-merge.yml`.
+
 ### Where the human gate actually sits
 
 The human-approval gate in this model is **not** on the merge — develop was
@@ -291,7 +316,7 @@ The two rhythms are deliberately separate:
 
 | | Cadence | What it does | Human gate |
 |---|---|---|---|
-| **Tagging / release** | Per content-bearing promotion (daily check; fires only when there's a feat/fix) | Auto-merge a `develop → main` PR, then stamp a `YYYY.MM.DD` tag + a GitHub Release (changelog as its body) on main | On develop review (upstream); green-CI gate |
+| **Tagging / release** | Per content-bearing promotion (daily check; fires when there is a feat/fix or a change to a knowledge-corpus path) | Auto-merge a `develop → main` PR, then stamp a `YYYY.MM.DD` tag + a GitHub Release (changelog as its body) on main | On develop review (upstream); green-CI gate |
 | **Digest / social** | Weekly (Monday) | Draft the week's feature highlights + LinkedIn/social post | **Yes — human approves before any post** |
 
 Why decouple them? Versions should track *reality*: mint one whenever real change
@@ -332,7 +357,7 @@ The moving parts:
 - **`.github/workflows/release.yml`** — the two jobs:
   - **`promote-and-release`** runs on a **daily `schedule:` cron** and on manual
     `workflow_dispatch` (with a `dry_run` input). It applies the **content gate**
-    (≥1 unreleased feat/fix since the last tag), checks develop's CI is
+    (≥1 unreleased feat/fix, or any commit touching a knowledge-corpus path, since the last tag), checks develop's CI is
     **green**, opens (or reuses) an **auto-merged `develop → main` PR**, and —
     once that PR merges — runs release-it **on `main`** to stamp the CalVer tag
     and publish the GitHub Release. If `main` already carries the unreleased

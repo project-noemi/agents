@@ -1,0 +1,359 @@
+{
+  "name": "Apex Rally Telemetry Analysis",
+  "nodes": [
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.llmInput }}",
+        "messages": {
+          "messageValues": [
+            {
+              "message": "You are a rally race engineer analyzing the user's telemetry data. Rules: Plain English only. No JSON, no HTML, no markdown code blocks, no intro or notes. Use ONLY the exact numbers and corner IDs given in TELEMETRY DATA. Never invent corner names or numbers.  Write all 5 sections below using these exact uppercase titles:  RUN OVERVIEW 2 sentences on total time, PB status, and max vs. average speed.  POWERTRAIN & SHIFTING - Analyze max/avg RPM and upshift/downshift RPMs. - Analyze gear shifts and throttle vs. braking percentages.  STEERING & CORNERING - Analyze average/max steering error and full lock percentage.  CORNER TIME LOSS ANALYSIS - Evaluate each corner listed under Worst Corners using its exact ID, type, time lost, min speed, and steering error.  ENGINEERING RECOMMENDATIONS - 1 tip for the worst corners. - 1 tip for shifting or braking. - 1 tip for reducing steering error."
+            }
+          ]
+        },
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        704,
+        -32
+      ],
+      "id": "c13cf347-6349-4321-8b3f-393a39e2e428",
+      "name": "Basic LLM Chain"
+    },
+    {
+      "parameters": {
+        "model": "qwen3:4b",
+        "options": {
+          "temperature": 0.1,
+          "numCtx": 2048
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOllama",
+      "typeVersion": 1,
+      "position": [
+        704,
+        192
+      ],
+      "id": "5f0fce00-68dd-4ad8-b115-b220f45341e7",
+      "name": "Ollama Chat Model",
+      "credentials": {
+        "ollamaApi": {
+          "id": "REPLACE_WITH_YOUR_OLLAMA_CREDENTIAL_ID",
+          "name": "Ollama account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "formTitle": "Telemetry Upload",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Telemetry File",
+              "fieldType": "file",
+              "acceptFileTypes": ".csv"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.6,
+      "position": [
+        -432,
+        96
+      ],
+      "id": "9a6c8dbb-7afe-45aa-a8b3-c7feb567374c",
+      "name": "Telemetry Upload",
+      "webhookId": "307c5838-e59a-4417-8492-5747ec8062d2"
+    },
+    {
+      "parameters": {
+        "binaryPropertyName": "Telemetry_File",
+        "options": {
+          "delimiter": ","
+        }
+      },
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.2,
+      "position": [
+        -224,
+        96
+      ],
+      "id": "aaf53295-a118-4f28-af52-78b5ee95a174",
+      "name": "Extract from File"
+    },
+    {
+      "parameters": {
+        "jsCode": "const rows = $input.all().map(i => i.json);\nconst n = rows.length;\n\nconst normAngle = (a) => ((a + 180) % 360 + 360) % 360 - 180;\nconst round = (v, d = 1) => Number(v.toFixed(d));\n\n// 1. Alap statisztikák + váltási RPM gyűjtése (LED nélkül, tisztán sebesség- és telemetria-alapon)\nlet maxSpeed = 0, sumSpeed = 0;\nlet maxRpm = 0, sumRpm = 0;\nlet sumSteerErr = 0, maxSteerErr = 0, maxWheel = 0;\nlet fullLockCount = 0, throttleCount = 0, brakeCount = 0;\nlet gearShifts = 0;\n/** @type {number[]} */\nconst upshiftRpms = [];\n/** @type {number[]} */\nconst downshiftRpms = [];\n\nconst tStart = Number(rows[0].ido_mp);\nconst tEnd = Number(rows[n - 1].ido_mp);\nconst totalTime = round(tEnd - tStart, 2);\n\nfor (let i = 0; i < n; i++) {\n  const r = rows[i];\n  const spd = Number(r.sebesseg_kmh);\n  const rpm = Number(r.rpm);\n  const gear = Number(r.fokozat);\n  const wheel = Number(r.kerek_szog_fok);\n  const err = Math.abs(normAngle(Number(r.cel_szog) - Number(r.irany_szog)));\n\n  const brake = i > 0 && spd < Number(rows[i - 1].sebesseg_kmh) - 0.15;\n  const throttle = !brake && (i > 0 ? spd >= Number(rows[i - 1].sebesseg_kmh) - 0.05 && spd > 1 : false);\n\n  if (spd > maxSpeed) maxSpeed = spd;\n  sumSpeed += spd;\n  if (rpm > maxRpm) maxRpm = rpm;\n  sumRpm += rpm;\n\n  sumSteerErr += err;\n  if (err > maxSteerErr) maxSteerErr = err;\n  if (Math.abs(wheel) > maxWheel) maxWheel = Math.abs(wheel);\n  if (Math.abs(wheel) >= 34) fullLockCount++;\n  if (brake) brakeCount++;\n  if (throttle) throttleCount++;\n\n  if (i > 0) {\n    const prevGear = Number(rows[i - 1].fokozat);\n    const prevRpm = Number(rows[i - 1].rpm);\n    if (gear !== prevGear && prevGear > 0 && gear > 0) {\n      gearShifts++;\n      if (gear > prevGear) upshiftRpms.push(prevRpm);\n      else downshiftRpms.push(prevRpm);\n    }\n  }\n}\n\nconst avgUpshiftRpm = upshiftRpms.length ? Math.round(upshiftRpms.reduce((a, b) => a + b, 0) / upshiftRpms.length) : 0;\nconst avgDownshiftRpm = downshiftRpms.length ? Math.round(downshiftRpms.reduce((a, b) => a + b, 0) / downshiftRpms.length) : 0;\n\n// 2. Kanyar-szegmentálás és osztályozás (90°, 180°, sikán)\n/** @type {any[]} */\nconst corners = [];\nlet inCorner = false;\nlet cStart = 0, lastSteerIdx = 0;\n\nconst closeCorner = (startIdx, endIdx) => {\n  const dur = Number(rows[endIdx].ido_mp) - Number(rows[startIdx].ido_mp);\n  if (dur < 0.5) return;\n\n  let headingSum = 0, maxPos = 0, minNeg = 0, minSpd = Infinity, maxErr = 0;\n  let apexIdx = startIdx;\n\n  for (let k = startIdx; k <= endIdx; k++) {\n    const w = Number(rows[k].kerek_szog_fok);\n    const spd = Number(rows[k].sebesseg_kmh);\n    const err = Math.abs(normAngle(Number(rows[k].cel_szog) - Number(rows[k].irany_szog)));\n    if (w > maxPos) maxPos = w;\n    if (w < minNeg) minNeg = w;\n    if (spd < minSpd) { minSpd = spd; apexIdx = k; }\n    if (err > maxErr) maxErr = err;\n    if (k > startIdx) {\n      headingSum += normAngle(Number(rows[k].irany_szog) - Number(rows[k - 1].irany_szog));\n    }\n  }\n\n  if (Math.max(maxPos, Math.abs(minNeg)) < 15) return;\n\n  let type = \"sweep\";\n  const absHead = Math.abs(headingSum);\n  if (maxPos >= 15 && minNeg <= -15) type = \"chicane\";\n  else if (absHead >= 135) type = \"180_hairpin\";\n  else if (absHead >= 55) type = \"90_deg\";\n\n  corners.push({\n    id: `C${corners.length + 1}`,\n    type,\n    time_s: round(dur, 2),\n    min_speed_kmh: round(minSpd, 1),\n    max_steer_err: round(maxErr, 1),\n    x: round(Number(rows[apexIdx].x_px), 1),\n    y: round(Number(rows[apexIdx].y_px), 1)\n  });\n};\n\nfor (let i = 0; i < n; i++) {\n  const wAbs = Math.abs(Number(rows[i].kerek_szog_fok));\n  if (wAbs >= 8) {\n    if (!inCorner) { inCorner = true; cStart = i; }\n    lastSteerIdx = i;\n  } else if (inCorner) {\n    const gap = Number(rows[i].ido_mp) - Number(rows[lastSteerIdx].ido_mp);\n    if (gap > 1.2) {\n      closeCorner(cStart, lastSteerIdx);\n      inCorner = false;\n    }\n  }\n}\nif (inCorner) closeCorner(cStart, lastSteerIdx);\n\n// Legjobb kanyar keresése típusonként és időveszteség számítása\n/** @type {Record<string, number>} */\nconst bestByType = {};\nfor (const c of corners) {\n  if (!bestByType[c.type] || c.time_s < bestByType[c.type]) bestByType[c.type] = c.time_s;\n}\nfor (const c of corners) {\n  c.type_best_s = bestByType[c.type];\n  c.time_lost_s = round(c.time_s - c.type_best_s, 2);\n}\n\nconst worstCorners = [...corners]\n  .filter(c => c.type !== \"sweep\")\n  .sort((a, b) => (b.time_lost_s - a.time_lost_s) || (b.max_steer_err - a.max_steer_err))\n  .slice(0, 3);\n\n// 3. Personal Best (PB) nyilvántartás (Published futások közt mentődik)\nconst staticData = $getWorkflowStaticData('global');\nconst prevBestTime = staticData.best_time_s ?? null;\nlet pbDeltaS = 0;\nlet isNewPb = false;\n\nif (prevBestTime === null || totalTime < prevBestTime) {\n  pbDeltaS = prevBestTime !== null ? round(totalTime - prevBestTime, 2) : 0;\n  staticData.best_time_s = totalTime;\n  isNewPb = true;\n} else {\n  pbDeltaS = round(totalTime - prevBestTime, 2);\n}\n\n// 4. Diagram adatok ritkítása (~150 pont) sebesség-hőtérképpel\nconst step = Math.max(1, Math.floor(n / 150));\n/** @type {{ time: number[], speed: number[], rpm: number[], gear: number[], wheelAngle: number[], track: any[], worstCorners: any[] }} */\nconst chartData = { time: [], speed: [], rpm: [], gear: [], wheelAngle: [], track: [], worstCorners };\n\nfor (let i = 0; i < n; i += step) {\n  const r = rows[i];\n  chartData.time.push(round(Number(r.ido_mp), 2));\n  chartData.speed.push(round(Number(r.sebesseg_kmh), 1));\n  chartData.rpm.push(Math.round(Number(r.rpm)));\n  chartData.gear.push(Number(r.fokozat));\n  chartData.wheelAngle.push(round(Number(r.kerek_szog_fok), 1));\n  chartData.track.push({\n    x: round(Number(r.x_px), 1),\n    y: round(Number(r.y_px), 1),\n    s: round(Number(r.sebesseg_kmh), 1)\n  });\n}\n\nconst stats = {\n  sample_count: n,\n  total_time_s: totalTime,\n  pb_time_s: staticData.best_time_s,\n  pb_delta_s: pbDeltaS,\n  is_new_pb: isNewPb,\n  max_speed_kmh: round(maxSpeed, 1),\n  avg_speed_kmh: round(sumSpeed / n, 1),\n  max_rpm: Math.round(maxRpm),\n  avg_rpm: Math.round(sumRpm / n),\n  gear_shifts: gearShifts,\n  avg_upshift_rpm: avgUpshiftRpm,\n  avg_downshift_rpm: avgDownshiftRpm,\n  avg_steering_error_deg: round(sumSteerErr / n, 2),\n  max_steering_error_deg: round(maxSteerErr, 1),\n  max_wheel_angle_deg: round(maxWheel, 1),\n  full_lock_ratio_pct: round((fullLockCount / n) * 100, 1),\n  throttle_ratio_pct: round((throttleCount / n) * 100, 1),\n  braking_ratio_pct: round((brakeCount / n) * 100, 1),\n  corners_detected: corners.length,\n  worst_corners: worstCorners.map(({ id, type, time_s, type_best_s, time_lost_s, min_speed_kmh, max_steer_err }) => ({\n    id, type, time_s, type_best_s, time_lost_s, min_speed_kmh, max_steer_err\n  }))\n};\n\nconst cornersText = stats.worst_corners.length\n  ? stats.worst_corners\n      .map(c => `- ${c.id} (${c.type}): ${c.time_s}s vs type best ${c.type_best_s}s (+${c.time_lost_s}s lost), min speed ${c.min_speed_kmh} km/h, max steer error ${c.max_steer_err} deg`)\n      .join('\\n')\n  : '- No significant corner time loss detected.';\n\nconst llmInput = `TELEMETRY DATA:\nTotal Time: ${stats.total_time_s} s (PB Delta: ${stats.pb_delta_s} s, New PB: ${stats.is_new_pb})\nSpeed: Max ${stats.max_speed_kmh} km/h, Avg ${stats.avg_speed_kmh} km/h\nEngine: Max ${stats.max_rpm} RPM, Avg ${stats.avg_rpm} RPM\nShifting: ${stats.gear_shifts} shifts (Upshift avg: ${stats.avg_upshift_rpm} RPM, Downshift avg: ${stats.avg_downshift_rpm} RPM)\nPedals: Throttle ${stats.throttle_ratio_pct}%, Braking ${stats.braking_ratio_pct}%\nSteering: Avg Error ${stats.avg_steering_error_deg} deg, Max Error ${stats.max_steering_error_deg} deg, Full Lock ${stats.full_lock_ratio_pct}%\nWorst Corners (${stats.corners_detected} total detected):\n${cornersText}\n/no_think`;\n\nreturn [{ json: { stats, chartData, llmInput } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        -32
+      ],
+      "id": "1eaa6c39-37b2-4aff-b580-1d1d7d875d4c",
+      "name": "Calc stats"
+    },
+    {
+      "parameters": {
+        "jsCode": "const { stats, chartData } = $('Calc stats').first().json;\n\n// 1. AI válasz tisztítása + XSS elleni teljes HTML-escape (Markdown-konverzió ELŐTT)\nconst aiRaw = ($('Basic LLM Chain').first().json.text || $input.first().json.text || '')\n  .replace(/<think>[\\s\\S]*?<\\/think>/g, '')\n  .replace(/```[a-z]*|```/gi, '')\n  .trim();\n\nconst escapeHtml = (str) => str\n  .replace(/&/g, '&amp;')\n  .replace(/</g, '&lt;')\n  .replace(/>/g, '&gt;')\n  .replace(/\"/g, '&quot;')\n  .replace(/'/g, '&#39;');\n\nconst inlineFmt = (s) => s\n  .replace(/\\*\\*(.*?)\\*\\*/g, '<strong>$1</strong>')\n  .replace(/\\*(.*?)\\*/g, '<em>$1</em>');\n\n// Escaping runs before headings, lists, and tables are converted to HTML\nconst lines = escapeHtml(aiRaw).split('\\n').map(l => l.trim());\nlet aiHtml = '';\nlet inList = false, inTable = false;\n\nfor (const line of lines) {\n  if (!line) {\n    if (inList) { aiHtml += '</ul>\\n'; inList = false; }\n    if (inTable) { aiHtml += '</tbody></table>\\n'; inTable = false; }\n    continue;\n  }\n  if (/^-{3,}$/.test(line)) {\n    if (inList) { aiHtml += '</ul>\\n'; inList = false; }\n    if (inTable) { aiHtml += '</tbody></table>\\n'; inTable = false; }\n    aiHtml += '<hr style=\"border:0;border-top:1px solid #334155;margin:16px 0;\">\\n';\n    continue;\n  }\n  if (/^\\|.*\\|$/.test(line)) {\n    if (inList) { aiHtml += '</ul>\\n'; inList = false; }\n    if (/^\\|[\\s-:|]+\\|$/.test(line)) continue;\n    const cells = line.slice(1, -1).split('|').map(c => inlineFmt(c.trim()));\n    if (!inTable) {\n      aiHtml += '<table style=\"width:100%;border-collapse:collapse;margin:12px 0;font-size:14px;\"><thead><tr>'\n        + cells.map(c => `<th style=\"text-align:left;padding:8px;border-bottom:2px solid #334155;color:#38bdf8;\">${c}</th>`).join('')\n        + '</tr></thead><tbody>\\n';\n      inTable = true;\n    } else {\n      aiHtml += '<tr>' + cells.map(c => `<td style=\"padding:8px;border-bottom:1px solid #334155;\">${c}</td>`).join('') + '</tr>\\n';\n    }\n    continue;\n  }\n  if (inTable) { aiHtml += '</tbody></table>\\n'; inTable = false; }\n\n  if (/^#{1,4}\\s+/.test(line)) {\n    if (inList) { aiHtml += '</ul>\\n'; inList = false; }\n    aiHtml += `<h3>${inlineFmt(line.replace(/^#{1,4}\\s+/, ''))}</h3>\\n`;\n  } else if (/^(RUN OVERVIEW|POWERTRAIN|STEERING|CORNER TIME LOSS|ENGINEERING)/i.test(line.replace(/\\*\\*/g, ''))) {\n    if (inList) { aiHtml += '</ul>\\n'; inList = false; }\n    aiHtml += `<h3>${line.replace(/\\*\\*/g, '')}</h3>\\n`;\n  } else if (/^[-•*]\\s+/.test(line)) {\n    if (!inList) { aiHtml += '<ul>\\n'; inList = true; }\n    aiHtml += `<li>${inlineFmt(line.replace(/^[-•*]\\s+/, ''))}</li>\\n`;\n  } else {\n    if (inList) { aiHtml += '</ul>\\n'; inList = false; }\n    aiHtml += `<p>${inlineFmt(line)}</p>\\n`;\n  }\n}\nif (inList) aiHtml += '</ul>\\n';\nif (inTable) aiHtml += '</tbody></table>\\n';\n\nconst pbBadge = stats.is_new_pb\n  ? `<span style=\"color:#22c55e;\">NEW PB${stats.pb_delta_s < 0 ? ` (${stats.pb_delta_s} s)` : ''}</span>`\n  : `<span style=\"color:#f87171;\">+${stats.pb_delta_s} s vs PB</span>`;\n\nconst chartJsUrl = 'https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js';\n\n// Per-report CSP nonce: only the report's own inline script carries it, so injected markup cannot run script.\nconst nonceBytes = new Uint8Array(16);\nif (globalThis.crypto && typeof globalThis.crypto.getRandomValues === 'function') {\n  globalThis.crypto.getRandomValues(nonceBytes);\n} else {\n  for (let i = 0; i < nonceBytes.length; i++) nonceBytes[i] = Math.floor(Math.random() * 256);\n}\nconst cspNonce = Array.from(nonceBytes, b => b.toString(16).padStart(2, '0')).join('');\n\nconst html = `<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"UTF-8\" />\n  <meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'self'; style-src 'unsafe-inline'; script-src 'nonce-${cspNonce}' ${chartJsUrl};\">\n  <title>HIL Rally Telemetry Report</title>\n  <script src=\"${chartJsUrl}\" crossorigin=\"anonymous\"></script>\n  <style>\n    body { font-family: system-ui, sans-serif; background: #0f172a; color: #e2e8f0; margin: 0; padding: 24px; }\n    .container { max-width: 1100px; margin: 0 auto; }\n    h1 { color: #f8fafc; margin-bottom: 16px; }\n    .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 24px; }\n    .kpi { background: #1e293b; padding: 14px; border-radius: 10px; border: 1px solid #334155; }\n    .kpi-label { font-size: 12px; color: #94a3b8; text-transform: uppercase; }\n    .kpi-val { font-size: 20px; font-weight: 700; color: #38bdf8; margin-top: 4px; }\n    .kpi-sub { font-size: 12px; margin-top: 4px; color: #94a3b8; }\n    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 24px; }\n    .card { background: #1e293b; padding: 18px; border-radius: 12px; border: 1px solid #334155; }\n    .full { grid-column: 1 / -1; }\n    .report h3 { color: #38bdf8; margin-top: 18px; }\n    .report p, .report li { line-height: 1.6; color: #cbd5e1; }\n  </style>\n</head>\n<body>\n  <div class=\"container\">\n    <h1>HIL Rally Simulator — Telemetry Report</h1>\n    <div class=\"kpis\">\n      <div class=\"kpi\"><div class=\"kpi-label\">Run Time</div><div class=\"kpi-val\">${stats.total_time_s} s</div><div class=\"kpi-sub\">${pbBadge}</div></div>\n      <div class=\"kpi\"><div class=\"kpi-label\">Max / Avg Speed</div><div class=\"kpi-val\">${stats.max_speed_kmh} km/h</div><div class=\"kpi-sub\">Avg: ${stats.avg_speed_kmh} km/h</div></div>\n      <div class=\"kpi\"><div class=\"kpi-label\">Max RPM</div><div class=\"kpi-val\">${stats.max_rpm}</div><div class=\"kpi-sub\">Upshift: ${stats.avg_upshift_rpm} | Down: ${stats.avg_downshift_rpm}</div></div>\n      <div class=\"kpi\"><div class=\"kpi-label\">Steering Error</div><div class=\"kpi-val\">${stats.avg_steering_error_deg}°</div><div class=\"kpi-sub\">Max: ${stats.max_steering_error_deg}°</div></div>\n      <div class=\"kpi\"><div class=\"kpi-label\">Full Lock Ratio</div><div class=\"kpi-val\">${stats.full_lock_ratio_pct}%</div><div class=\"kpi-sub\">Corners: ${stats.corners_detected}</div></div>\n    </div>\n\n    <div class=\"grid\">\n      <div class=\"card full\"><canvas id=\"speedRpmChart\" height=\"95\"></canvas></div>\n      <div class=\"card\"><canvas id=\"steerGearChart\" height=\"140\"></canvas></div>\n      <div class=\"card\"><canvas id=\"trackChart\" height=\"140\"></canvas></div>\n    </div>\n\n    <div class=\"card report\">\n      <h2>AI Telemetry Analysis (Qwen3 4B)</h2>\n      ${aiHtml}\n    </div>\n  </div>\n\n  <script nonce=\"${cspNonce}\">\n    const d = ${JSON.stringify(chartData)};\n    const gridColor = 'rgba(148,163,184,0.15)';\n    const textColor = '#cbd5e1';\n\n    new Chart(document.getElementById('speedRpmChart'), {\n      type: 'line',\n      data: {\n        labels: d.time,\n        datasets: [\n          { label: 'Speed (km/h)', data: d.speed, borderColor: '#38bdf8', yAxisID: 'y', pointRadius: 0, tension: 0.2 },\n          { label: 'Engine Speed (RPM)', data: d.rpm, borderColor: '#f97316', yAxisID: 'y1', pointRadius: 0, tension: 0.2 }\n        ]\n      },\n      options: {\n        scales: {\n          x: { title: { display: true, text: 'Time (s)', color: textColor }, ticks: { color: textColor }, grid: { color: gridColor } },\n          y: { position: 'left', title: { display: true, text: 'Speed (km/h)', color: '#38bdf8' }, ticks: { color: textColor }, grid: { color: gridColor } },\n          y1: { position: 'right', title: { display: true, text: 'RPM', color: '#f97316' }, ticks: { color: textColor }, grid: { drawOnChartArea: false } }\n        },\n        plugins: { legend: { labels: { color: textColor } } }\n      }\n    });\n\n    new Chart(document.getElementById('steerGearChart'), {\n      type: 'line',\n      data: {\n        labels: d.time,\n        datasets: [\n          { label: 'Wheel Angle (deg)', data: d.wheelAngle, borderColor: '#a855f7', yAxisID: 'y', pointRadius: 0 },\n          { label: 'Gear', data: d.gear, borderColor: '#22c55e', yAxisID: 'y1', stepped: true, pointRadius: 0 }\n        ]\n      },\n      options: {\n        scales: {\n          x: { title: { display: true, text: 'Time (s)', color: textColor }, ticks: { color: textColor }, grid: { color: gridColor } },\n          y: { position: 'left', title: { display: true, text: 'Wheel Angle (deg)', color: '#a855f7' }, ticks: { color: textColor }, grid: { color: gridColor } },\n          y1: { position: 'right', min: 0, max: 5, title: { display: true, text: 'Gear', color: '#22c55e' }, ticks: { stepSize: 1, color: textColor }, grid: { drawOnChartArea: false } }\n        },\n        plugins: { legend: { labels: { color: textColor } } }\n      }\n    });\n\n    new Chart(document.getElementById('trackChart'), {\n      type: 'scatter',\n      data: {\n        datasets: [\n          {\n            label: 'Track Speed Heatmap (Red <30, Yellow <65, Green 65+ km/h)',\n            data: d.track,\n            showLine: true,\n            pointRadius: 0,\n            borderWidth: 3,\n            segment: {\n              borderColor: ctx => {\n                const s = ctx.p0.raw?.s ?? 0;\n                if (s < 30) return '#ef4444';\n                if (s < 65) return '#eab308';\n                return '#22c55e';\n              }\n            }\n          },\n          {\n            label: 'Worst Corners (Time Loss)',\n            data: d.worstCorners,\n            backgroundColor: '#ef4444',\n            borderColor: '#ffffff',\n            borderWidth: 2,\n            pointRadius: 7,\n            pointHoverRadius: 9,\n            showLine: false\n          }\n        ]\n      },\n      options: {\n        scales: {\n          x: { title: { display: true, text: 'Track X (px)', color: textColor }, ticks: { color: textColor }, grid: { color: gridColor } },\n          y: { reverse: true, title: { display: true, text: 'Track Y (px)', color: textColor }, ticks: { color: textColor }, grid: { color: gridColor } }\n        },\n        plugins: {\n          legend: { labels: { color: textColor } },\n          tooltip: {\n            callbacks: {\n              label: (ctx) => {\n                const p = ctx.raw;\n                if (p.id) return \\`\\${p.id} (\\${p.type}): +\\${p.time_lost_s}s | Min: \\${p.min_speed_kmh} km/h | Err: \\${p.max_steer_err}°\\`;\n                return \\`Speed: \\${p.s} km/h (X:\\${p.x}, Y:\\${p.y})\\`;\n              }\n            }\n          }\n        }\n      }\n    });\n  </script>\n</body>\n</html>`;\n\nconst timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);\nconst filename = `telemetry_report_${timestamp}.html`;\n\n// Emit lightweight JSON audit record to stderr (separate from HTML report)\nconst runtimeRisks = [];\nif (!aiRaw) runtimeRisks.push('ai_output_empty');\nconsole.error(JSON.stringify({\n  task: 'telemetry_report_generation',\n  inputs: [`samples:${stats.sample_count}`, `corners:${stats.corners_detected}`],\n  actions: ['escape_html', 'render_markdown', 'build_html_report'],\n  risks: runtimeRisks,\n  result: `generated:${filename}`\n}));\n\nreturn [{ json: { html, filename } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1056,
+        -32
+      ],
+      "id": "0bcf97c0-cc68-414f-bd69-5bdb26f547e1",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "operation": "toText",
+        "sourceProperty": "html",
+        "options": {
+          "fileName": "={{ $json.filename }}"
+        }
+      },
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.2,
+      "position": [
+        1312,
+        -32
+      ],
+      "id": "20565ce6-03d4-467b-884b-3d63bd5be354",
+      "name": "Convert to File"
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all();\nconst MAX_ROWS = 10000;\n\nconst emitAudit = (risks, result) => {\n  console.error(JSON.stringify({\n    task: \"telemetry_validation\",\n    inputs: [`rows:${items ? items.length : 0}`],\n    actions: [\"check_row_bounds\", \"check_required_columns\", \"check_finite_numbers\"],\n    risks,\n    result\n  }));\n};\n\nif (!items || items.length < 5) {\n  emitAudit([\"validation_rejected\", \"too_few_rows\"], \"rejected\");\n  return [{ json: { valid: false, error: \"A feltöltött fájl üres vagy túl rövid (min. 5 sor szükséges).\" } }];\n}\n\nif (items.length > MAX_ROWS) {\n  emitAudit([\"validation_rejected\", \"row_limit_hit\"], \"rejected\");\n  return [{ json: { valid: false, error: `A fájl túl nagy (${items.length} sor). A megengedett maximum ${MAX_ROWS} sor.` } }];\n}\n\nconst requiredCols = [\n  \"ido_mp\", \"sebesseg_kmh\", \"fokozat\", \"rpm\",\n  \"irany_szog\", \"cel_szog\", \"x_px\", \"y_px\",\n  \"tavolsag_cm\", \"joy_adc\", \"kerek_szog_fok\"\n];\n\nconst firstRow = items[0].json || {};\nconst missingCols = requiredCols.filter(col => !(col in firstRow));\n\nif (missingCols.length > 0) {\n  emitAudit([\"validation_rejected\", \"missing_columns\"], \"rejected\");\n  return [{ json: { valid: false, error: `Hibás CSV formátum! Hiányzó oszlop(ok): ${missingCols.join(\", \")}` } }];\n}\n\n// Numerikus ellenőrzés minden soron; üres cella sem megengedett (Number(\"\") === 0)\nfor (let idx = 0; idx < items.length; idx++) {\n  const row = items[idx].json || {};\n  for (const col of requiredCols) {\n    const value = row[col];\n    if (value === undefined || value === null || String(value).trim() === \"\" || !Number.isFinite(Number(value))) {\n      emitAudit([\"validation_rejected\", \"non_finite_value\"], \"rejected\");\n      return [{ json: { valid: false, error: `Érvénytelen (nem numerikus) érték a(z) ${idx + 1}. sorban, a(z) '${col}' oszlopban.` } }];\n    }\n  }\n}\n\nreturn items.map(item => ({ json: { ...item.json, valid: true } }));"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        0,
+        96
+      ],
+      "id": "9caabaea-b513-44e6-9811-a620264f581c",
+      "name": "Validate_csv"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "40a00dee-b11e-45f1-b50b-3d6220516358",
+              "leftValue": "={{ $json.valid }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        224,
+        96
+      ],
+      "id": "1ed7ead8-e2fc-4a0b-bdae-064686fa49a4",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "operation": "completion",
+        "completionTitle": "Hibás CSV formátum",
+        "completionMessage": "={{ $json.error }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.5,
+      "position": [
+        416,
+        304
+      ],
+      "id": "7fac40b6-99e3-4759-a68b-ff8ea7d6b13e",
+      "name": "Hibás CSV formátum",
+      "webhookId": "14fa944b-da13-4ea1-8398-7a170a573ee0"
+    },
+    {
+      "parameters": {
+        "operation": "write",
+        "fileName": "={{ '.n8n-files/' + $binary.data.fileName }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1.1,
+      "position": [
+        1696,
+        -32
+      ],
+      "id": "00178b5a-0a1f-4271-8979-502fffef8722",
+      "name": "Read/Write Files from Disk"
+    },
+    {
+      "parameters": {
+        "operation": "completion",
+        "respondWith": "returnBinary",
+        "completionTitle": "Telemetry Report Ready",
+        "completionMessage": "The report has been saved to disk.",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.5,
+      "position": [
+        1712,
+        288
+      ],
+      "id": "5bb35f2e-e12d-44c5-8b34-b8c8d08238fc",
+      "name": "Telemetry Report Ready",
+      "webhookId": "2d5fa30c-2d00-4c66-aa4e-c96e4fbccf59"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Ollama Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telemetry Upload": {
+      "main": [
+        [
+          {
+            "node": "Extract from File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract from File": {
+      "main": [
+        [
+          {
+            "node": "Validate_csv",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Calc stats": {
+      "main": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Basic LLM Chain": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Convert to File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate_csv": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Calc stats",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Hibás CSV formátum",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Convert to File": {
+      "main": [
+        [
+          {
+            "node": "Read/Write Files from Disk",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Telemetry Report Ready",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read/Write Files from Disk": {
+      "main": [
+        []
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "nodeGroups": [],
+  "tags": []
+}

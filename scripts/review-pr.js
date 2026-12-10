@@ -104,6 +104,13 @@
  *   set, a by-design halt writes its reason there before exiting. CI checks the
  *   file, not the code. The distinct exit code is kept for direct (unwrapped)
  *   callers.
+ *
+ * PER-GATE RESULT
+ *   When REVIEW_RESULT_FILE is set, a completed review writes the four gate
+ *   verdicts and the reviewed head SHA there (scripts/review-gate-checks.js,
+ *   buildGateResult) after the comment is posted. Halts and errors write no
+ *   result. CI turns the file into one check per gate; anything other than an
+ *   exact `pass` for the check's head commit is a non-pass.
  */
 
 'use strict';
@@ -115,7 +122,8 @@ const {
 } = require('./resolve-gemini-model.js');
 const { getAccessToken, tokenSource } = require('./gcp-token.js');
 const { loadModelConfig, resolveGatewayModel, toGatewayModel } = require('./model-config.js');
-const { chatJson, listChatModels } = require('./model-chat.js');
+const { chatJson, formatModelHttpError, listChatModels } = require('./model-chat.js');
+const { gatewayHeaders, isCloudflareChallenge } = require('./gateway-http.js');
 const http = require('node:http');
 const https = require('node:https');
 const { withRetry } = require('./resilience_helpers.js');
@@ -125,6 +133,7 @@ const { GH_API, gh, isTransientGitHubError } = require('./github-client.js');
 const {
   OVERRIDE_CONTINUE_GATES, OVERRIDE_ACTORS_VAR, parseOverrideActors, parseOverrideCommands, evaluateOverrides,
 } = require('./review-override.js');
+const { buildGateResult } = require('./review-gate-checks.js');
 const GEMINI_API = 'https://generativelanguage.googleapis.com/v1beta';
 
 /** Canonical Sentinel spec. Always this repo — never the repository under review. */
@@ -164,11 +173,15 @@ const CARVE_OUT = [
   // Override mode: who may override a gate, and how overrides seed calibration.
   'scripts/review-override.js',
   'scripts/override-calibration.js',
+  // Turns gate verdicts into the per-gate checks that can gate a merge.
+  'scripts/review-gate-checks.js',
   '.github/workflows/override-calibration.yml',
   'docs/AI_REVIEW_OVERRIDE.md',
   'agents/coding/sentinel/core.md',
   'agents/coding/sentinel/compliance.md',
   'agents/engineering/pr-reviewer.md',
+  // Decides whether an automatic merge path may merge on the AI review result.
+  'scripts/ai-review-stage-gate.js',
 ];
 
 const GATES = [
@@ -231,6 +244,18 @@ function writeHaltMarker(reason) {
   const dest = process.env.REVIEW_HALT_FILE;
   if (!dest) return false;
   require('fs').writeFileSync(dest, `${reason}\n`);
+  return true;
+}
+
+/**
+ * Record the per-gate result where CI can see it (REVIEW_RESULT_FILE). Written
+ * only for a completed review; its absence is a non-pass for every gate.
+ * @returns {boolean} whether a file was written
+ */
+function writeGateResult({ gates, headSha, dryRun }) {
+  const dest = process.env.REVIEW_RESULT_FILE;
+  if (!dest) return false;
+  fs.writeFileSync(dest, `${JSON.stringify(buildGateResult({ gates, headSha, dryRun }))}\n`);
   return true;
 }
 
@@ -730,11 +755,11 @@ function geminiPost(url, { token, body, timeoutMs }) {
       port: u.port || undefined,
       path: `${u.pathname}${u.search}`,
       method: 'POST',
-      headers: {
+      headers: gatewayHeaders({
         'Content-Type': 'application/json',
         Authorization: `Bearer ${token}`,
         'Content-Length': payload.length,
-      },
+      }),
     }, (res) => {
       const chunks = [];
       res.on('data', (chunk) => chunks.push(chunk));
@@ -745,6 +770,7 @@ function geminiPost(url, { token, body, timeoutMs }) {
         resolve({
           ok: res.statusCode >= 200 && res.statusCode < 300,
           status: res.statusCode,
+          headers: res.headers,
           text: async () => text,
           json: async () => JSON.parse(text),
         });
@@ -813,7 +839,10 @@ async function callGeminiOnce(model, prompt, token, cfg, fetchImpl) {
     if (typeof fetchImpl === 'function') {
       res = await fetchImpl(url, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        headers: gatewayHeaders({
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        }),
         body: payload,
       });
     } else {
@@ -824,6 +853,11 @@ async function callGeminiOnce(model, prompt, token, cfg, fetchImpl) {
   }
   if (!res.ok) {
     const body = await res.text();
+    if (isCloudflareChallenge(body, res.headers)) {
+      throw formatModelHttpError({
+        label: 'Gemini', model, status: res.status, headers: res.headers, raw: body, apiKey: token,
+      });
+    }
     if (res.status === 404 && cfg.backend === 'vertex' && cfg.location !== 'global') {
       // The publisher catalogue is global; regional availability lags it. A
       // listed-but-unservable model is the likely cause, so say so instead of
@@ -836,9 +870,9 @@ async function callGeminiOnce(model, prompt, token, cfg, fetchImpl) {
       err.status = 404;
       throw err;
     }
-    const err = new Error(`Gemini ${model} → ${res.status} ${body}`);
-    err.status = res.status;
-    throw err;
+    throw formatModelHttpError({
+      label: 'Gemini', model, status: res.status, headers: res.headers, raw: body, apiKey: token,
+    });
   }
   const body = await res.json();
   const text = body?.candidates?.[0]?.content?.parts?.[0]?.text ?? '';
@@ -1245,6 +1279,10 @@ async function main() {
 
   process.stdout.write(`${comment}\n`);
 
+  // Per-gate result for the per-gate checks. After the comment is posted, so a
+  // failed post (exit 2) leaves no result and every gate check is a non-pass.
+  writeGateResult({ gates, headSha: pr.head?.sha, dryRun: args.dryRun });
+
   // Write a findings marker file when blocking findings exist (used by CI to
   // determine if a fork PR approval should be dismissed).
   const blockingFindings = findings.filter((f) => BLOCKING_SEVERITIES.includes(f.severity));
@@ -1263,7 +1301,7 @@ async function main() {
 }
 
 module.exports = {
-  detectCarveOut, limitDiffForPrompt, MAX_DIFF_FILE_CHARS, validateFindings, normalizeGateReply, gateVerdict, recommend, writeHaltMarker,
+  detectCarveOut, limitDiffForPrompt, MAX_DIFF_FILE_CHARS, validateFindings, normalizeGateReply, gateVerdict, recommend, writeHaltMarker, writeGateResult,
   parseOverrideActors, parseOverrideCommands, evaluateOverrides, runGates, isContinuedOverride,
   OVERRIDE_CONTINUE_GATES, OVERRIDE_ACTORS_VAR,
   gh, isTransientGitHubError, postOnce, postPrComment,

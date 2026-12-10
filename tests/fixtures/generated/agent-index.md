@@ -1,6 +1,6 @@
 ## Agent Index
 
-43 agent specifications across 11 domains:
+44 agent specifications across 11 domains:
 
 | Domain | Agent | Role | Spec File |
 |--------|-------|------|-----------|
@@ -26,6 +26,7 @@
 | guardian | ROI Auditor — Guardian Agent | You are the **ROI Auditor**, a specialized Guardian Agent operating within the NoéMI ecosystem. | `agents/guardian/roi-auditor.md` |
 | infrastructure | cPanel — Infrastructure Agent | cPanel & WHM Server Administrator specializing in command-line and API-driven environment management. | `agents/infrastructure/cpanel.md` |
 | infrastructure | SysAdmin — Infrastructure Agent | Expert Linux System Administrator focused on safe, transparent, and efficient system management. | `agents/infrastructure/linux.md` |
+| infrastructure | UserLevelAssistant — Infrastructure Agent | A bounded Linux troubleshooting and configuration agent that works on one machine under its own unprivileged user account, supervised by one human operator. | `agents/infrastructure/user-level-assistant.md` |
 | marketing | Marketing & Brand Strategist — Marketing Agent | You are an expert Marketing & Brand Strategist. | `agents/marketing/brand-strategist.md` |
 | marketing | YouTube SEO Strategist — Marketing Agent | You are an expert **YouTube SEO and Data Strategist**. | `agents/marketing/seo-strategist.md` |
 | marketing | Social Copywriter — Marketing Agent | You are a **Social Copywriter**: the specialist that writes an organisation's public copy, such as a social post or the body of a newsletter. | `agents/marketing/social-copywriter.md` |

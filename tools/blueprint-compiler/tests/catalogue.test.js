@@ -137,6 +137,25 @@ test("gemini: an unreachable catalogue falls back to the next provider", async (
     }));
 });
 
+test("gemini: under a spending cap, an unreachable catalogue still falls back", async () => {
+  await withEnv({ ...discover, NOEMI_PRICE_SOURCE: "table" }, () =>
+    withFetch(async () => errorResponse(503), async () => {
+      const result = await compileText(architect, { provider: "gemini", fallbacks: ["mock"], requirePrice: true });
+      assert.equal(result.ok, true);
+      assert.equal(result.run.provider, "mock");
+      assert.deepEqual(result.run.fallbacks, [{ provider: "gemini", reason: "HTTP 503" }]);
+    }));
+});
+
+test("gemini: under a spending cap, a retired pin still stops the run before it starts", async () => {
+  await withEnv({ ...discover, GEMINI_MODEL: "gemini-3.7-flash", NOEMI_PRICE_SOURCE: "table" }, () =>
+    withFetch(() => { throw new Error("no fetch expected"); }, async () => {
+      const result = await compileText(architect, { provider: "gemini", fallbacks: ["mock"], requirePrice: true });
+      assert.equal(result.ok, false);
+      assert.equal(result.errors[0].code, "PROVIDER_CONFIG");
+    }));
+});
+
 // ---- gateway prices ---------------------------------------------------------
 
 const priced = (catalogue) => recordFetch(async (url) => isCatalogue(url)

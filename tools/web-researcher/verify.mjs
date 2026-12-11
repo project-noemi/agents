@@ -260,7 +260,11 @@ export async function verifyReport(data, opts = {}) {
   const hasResults = Array.isArray(data.results);
   // Only URLs the search tool returned may be fetched. A URL the model wrote itself is never fetched,
   // because a made-up or injected URL could carry data out in its query string.
-  const allowed = new Set([...(data.results ?? []), ...(data.sources ?? [])].map((r) => canonUrl(r.url)));
+  // `sources` is built from the citations themselves, so it must never widen the list when the
+  // search results are known: every cited URL would then pass. It is used only for older reports
+  // that have no `results` list.
+  const allowedList = hasResults ? data.results : (data.sources ?? []);
+  const allowed = new Set(allowedList.map((r) => canonUrl(r.url)));
   const pages = new Map();
 
   async function loadPage(url) {

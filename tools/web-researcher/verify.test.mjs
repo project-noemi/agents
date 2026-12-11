@@ -120,12 +120,14 @@ test("fetch handles HTTP errors, PDFs, redirect loops, size limit and timeouts",
 test("verifyReport gives the expected status for every case and never fetches unknown URLs", async () => {
   hits.length = 0;
   const cite = (n, path) => ({ n, url: `${base}${path}`, claim: `claim ${n}`, citedText: SNIPPET });
+  const citations = [cite(1, "/exact"), cite(2, "/changed"), cite(3, "/other"), cite(4, "/missing"), cite(5, "/pdf"), cite(6, "/secret-not-in-results")];
   const data = {
     question: "test",
     answerText: `Something ${base}/exact and a made-up link https://evil.example/leak?data=secret.`,
     results: ["/exact", "/changed", "/other", "/missing", "/pdf"].map((p) => ({ url: `${base}${p}`, title: p })),
-    sources: [],
-    citations: [cite(1, "/exact"), cite(2, "/changed"), cite(3, "/other"), cite(4, "/missing"), cite(5, "/pdf"), cite(6, "/secret-not-in-results")],
+    // As research.mjs writes it: one source per cited URL, including the one not in the results.
+    sources: citations.map((c) => ({ n: c.n, url: c.url, title: `source ${c.n}` })),
+    citations,
   };
   const r = await verifyReport(data, local);
   assert.deepEqual(r.citations.map((c) => c.status), ["found", "partial", "not_found", "fetch_failed", "skipped", "blocked"]);

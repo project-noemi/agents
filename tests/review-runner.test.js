@@ -24,7 +24,7 @@ const {
 } = require('../scripts/review-pr.js');
 
 const {
-    classify, rank, selectModel, meetsFloor, resolvePinnedModel,
+    classify, rank, selectModel, meetsFloor, resolvePinnedModel, resolveFlash,
 } = require('../scripts/resolve-gemini-model.js');
 
 // These tests assert the properties that must hold no matter what the reviewing
@@ -864,6 +864,16 @@ test('fleet caller: pull_request_target is label-gated, not unconstrained', () =
     assert.match(yml, /contains\(github\.event\.pull_request\.labels\.\*\.name, 'ai-review'\)/);
 });
 
+test('fleet caller: a PR can be re-reviewed by hand after a description fix', () => {
+    const yml = fs.readFileSync(path.join(__dirname, '..', 'templates/ci/ai-review-caller.yml'), 'utf8');
+    const dispatch = yml.slice(yml.indexOf('\n  workflow_dispatch:'), yml.indexOf('\njobs:'));
+    assert.match(dispatch, /inputs:\n\s+pr:\n[\s\S]*required: true/, 'workflow_dispatch takes a required pr input');
+    // The job gate must let the dispatch through, or the trigger exists and never reviews.
+    assert.match(yml, /\|\|\n\s+github\.event_name == 'workflow_dispatch'\n/);
+    // The number reaches the reusable reviewer; empty on PR events, where it uses the event's own number.
+    assert.match(yml, /with:\n(?:\s+#.*\n)*\s+pr: \$\{\{ github\.event\.inputs\.pr \}\}/);
+});
+
 test('retry predicate: classification is structural, never message-derived', () => {
     const { isTransientGitHubError } = require('../scripts/review-pr.js');
     const withStatus = (status) => Object.assign(new Error(`GitHub GET /x → ${status} {}`), { status });
@@ -1500,4 +1510,22 @@ test('critic on gateway: an unpinned critic sends the resolved model', async () 
     await callCriticModel('p', { config: loadModelConfig({ AI_GW_API_TOKEN: 'gw' }), fetchImpl });
     await callCriticModel('p', { config: loadModelConfig({ AI_GW_API_TOKEN: 'gw', GEMINI_CRITIC_MODEL: 'gemini-x-pro' }), fetchImpl });
     assert.deepEqual(sent, ['google/gemini-3.12-pro-preview', 'google/gemini-x-pro']);
+});
+
+test('selection: a same-generation variant never beats the plain model, whatever the catalogue order', () => {
+    // The gateway serves gemini-3.8-flash-cyber beside gemini-3.8-flash, at twice
+    // the price. Both classify as stable 3.8 Flash; before the tie-break the
+    // pick was whichever the catalogue listed first.
+    const ids = ['gemini-3.8-flash-cyber', 'gemini-3.8-flash', 'gemini-3.5-flash'];
+    for (const order of [ids, [...ids].reverse()]) {
+        assert.equal(resolveFlash(order).model, 'gemini-3.8-flash', order.join(','));
+        const { chosen } = selectModel(order.map((n) => `models/${n}`), { floor: 'flash' });
+        assert.equal(chosen.name, 'gemini-3.8-flash', order.join(','));
+    }
+    // Pro previews get the same tie-break.
+    const pros = ['gemini-3.1-pro-preview-custom', 'gemini-3.1-pro-preview'];
+    for (const order of [pros, [...pros].reverse()]) {
+        const { chosen } = selectModel(order.map((n) => `models/${n}`), { floor: 'pro', preferPreviewPro: true });
+        assert.equal(chosen.name, 'gemini-3.1-pro-preview', order.join(','));
+    }
 });

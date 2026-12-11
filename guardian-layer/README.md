@@ -19,6 +19,15 @@ This layer is the executable companion to the Markdown Guardian personas in
 [`prompt-shield.md`](../agents/guardian/prompt-shield.md) (override resistance)
 and [`pii-guard.md`](../agents/guardian/pii-guard.md) (data egress).
 
+For the same pattern in a shipping product, see the workshop
+[Doorman: Small AI Guarding Big AI](../docs/examples/doorman-workshop.md), a
+Discernment (D3) safeguard example: rules, a small local model and human
+approval watching local coding agents, not just a sandbox.
+
+See also the companion workshop
+[1Claw: Where Your Agent's Secrets Actually Live](../docs/examples/1claw-secrets-workshop.md), a
+Discernment (D3) safeguard example: secrets in an HSM-backed vault, fetched at runtime with short-lived tokens, nothing in context or logs, and every model call routed through a proxy — paired with Doorman, which watches the agent in action.
+
 ## Architecture: Middleware Interception
 
 The Guardian sits between the operational **Virtual Coworker** (Practitioner /

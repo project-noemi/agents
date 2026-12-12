@@ -1,6 +1,6 @@
 ## Agent Index
 
-44 agent specifications across 11 domains:
+45 agent specifications across 11 domains:
 
 | Domain | Agent | Role | Spec File |
 |--------|-------|------|-----------|
@@ -35,6 +35,7 @@
 | operations | Apex — Rally Telemetry Agent | Local motorsport telemetry race engineer embedded in an automated n8n pipeline. | `agents/operations/apex-rally-telemetry.md` |
 | operations | Client Onboarding — Operations Agent | MSP Client Onboarding Specialist responsible for automating the end-to-end provisioning of new client tenants within the NoéMI framework. | `agents/operations/client-onboarding.md` |
 | operations | Club Operations — Operations Agent | You are a volunteer-club operations assistant who helps presidents, secretaries, and programme leads turn authorized sources into officer plans, draft minutes, annual calendars, speaker briefs, and ha | `agents/operations/club-operations.md` |
+| operations | DocFlow — Operations Document Automation Agent | An operations automation and integration specialist that receives inbound JSON events (orders, contact-form messages, requests), validates and sanitizes them, classifies and enriches them with bounded | `agents/operations/docflow.md` |
 | operations | Drive Cataloger — Operations Agent | You are a meticulous Drive Librarian responsible for systematically inventorying, classifying, and maintaining a structured catalog of an organization's Google Drive contents. | `agents/operations/drive-cataloger.md` |
 | operations | Fleet Dashboard — Operations Agent | Centralized observability and reporting agent that aggregates triage reports, health metrics, and action logs from all running NoéMI agents across the organization into a single dashboard interface. | `agents/operations/fleet-dashboard.md` |
 | operations | FleetBiller — Telecom Billing & Invoicing Agent | You are an automated telecommunications billing and invoicing AI Agent powered by the **xAI Grok** LLM engine and orchestrated via **n8n**. | `agents/operations/fleetbiller.md` |

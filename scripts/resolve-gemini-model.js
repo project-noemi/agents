@@ -185,6 +185,17 @@ function classify(id) {
  * `preferPro` makes that trade-off an explicit, caller-visible choice rather
  * than a silent property of the weights.
  */
+/**
+ * Last tie-break, so a pick never depends on catalogue order. Within the same
+ * generation, tier and reasoning, the plain model beats a suffixed variant:
+ * `gemini-3.8-flash` over `gemini-3.8-flash-cyber`, which the gateway serves at
+ * twice the price. Shorter name first, then alphabetical.
+ */
+function baseFirst(a, b) {
+  if (a.name.length !== b.name.length) return a.name.length - b.name.length;
+  return a.name < b.name ? -1 : a.name > b.name ? 1 : 0;
+}
+
 function compareModels(a, b, preferPro) {
   if (preferPro) {
     const aPro = a.tier === 'pro' ? 1 : 0;
@@ -194,7 +205,8 @@ function compareModels(a, b, preferPro) {
   if (a.generation !== b.generation) return b.generation - a.generation;
   const tier = (TIER_RANK[b.tier] || 0) - (TIER_RANK[a.tier] || 0);
   if (tier !== 0) return tier;
-  return (b.reasoning ? 1 : 0) - (a.reasoning ? 1 : 0);
+  const reasoning = (b.reasoning ? 1 : 0) - (a.reasoning ? 1 : 0);
+  return reasoning || baseFirst(a, b);
 }
 
 /**
@@ -232,7 +244,7 @@ function selectModel(models, {
       .filter((m) => m.tier === 'pro' && m.preview)
       .sort((a, b) => {
         if (a.generation !== b.generation) return b.generation - a.generation;
-        return (b.reasoning ? 1 : 0) - (a.reasoning ? 1 : 0);
+        return (b.reasoning ? 1 : 0) - (a.reasoning ? 1 : 0) || baseFirst(a, b);
       });
     if (previewPros[0]) return { chosen: previewPros[0], tradeoff: null };
 
@@ -456,10 +468,11 @@ function resolveFlash(available) {
     };
   }
 
-  // Sort by generation (descending), then by reasoning capability
+  // Sort by generation (descending), then by reasoning capability, then the
+  // plain model before a variant (baseFirst)
   flashModels.sort((a, b) => {
     if (a.generation !== b.generation) return b.generation - a.generation;
-    return (b.reasoning ? 1 : 0) - (a.reasoning ? 1 : 0);
+    return (b.reasoning ? 1 : 0) - (a.reasoning ? 1 : 0) || baseFirst(a, b);
   });
 
   const chosen = flashModels[0];

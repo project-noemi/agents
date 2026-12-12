@@ -501,6 +501,7 @@ This is where chatbots become agents. Participants learn the difference between 
 - **Layer A:** The Guardian Layer (AI monitoring AI); Hallucination Taxonomy (Factual, Reasoning, Citation, Consistency, Confidence)
 - **Layer B:** Observability — Grafana + Loki for monitoring agent logs; Automated Guardian scripts
 - **Activity:** "The Red Team Gauntlet" — Accelerators try to break Practitioners' agents
+- **Workshop:** [Doorman: Small AI Guarding Big AI](examples/doorman-workshop.md) (60 minutes) — a small local model and human approval guarding coding agents, with a [live demo](../examples/doorman-demo/README.md)
 
 This is the week that separates real AI programs from toy demos. Participants learn that AI systems will confidently produce wrong answers, leak data, follow injected instructions, and fail in ways nobody anticipated. Then they learn how to catch it.
 

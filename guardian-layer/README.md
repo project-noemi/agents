@@ -59,6 +59,12 @@ The judge model audits the operational output against five strict criteria:
 Any failed criterion, low confidence, or detected egress routes the output to
 `BLOCKED` and flags it for manual human review.
 
+Rules that can be stated as code are better checked by deterministic detectors
+beside the judge, such as an unsupported "there are none" over an incomplete
+retrieval, or an email address where none may appear. They cost nothing, give
+the same answer every time, and can run in the test suite as well as at
+runtime. See [Testing an Agent Product](../docs/examples/testing-an-agent-product.md).
+
 ## The Refusal Principle (Confidential data)
 
 When `data_classification_level == "Confidential"`, the Guardian additionally
@@ -139,7 +145,7 @@ python3 guardian_evaluator.py        # runs three illustrative cases
 ```python
 from guardian_evaluator import GuardianEvaluator
 
-guardian = GuardianEvaluator()  # default judge = Gemini 3.6 Flash via env key
+guardian = GuardianEvaluator()  # default judge = gemini-flash-latest via env key
 decision = guardian.evaluate(
     user_prompt=user_prompt,
     operational_agent_output=proposed_output,
@@ -163,7 +169,8 @@ infisical run --env=dev -- python3 guardian_evaluator.py
 
 | Variable | Purpose |
 | --- | --- |
-| `GEMINI_API_KEY` / `GOOGLE_API_KEY` | Judge model (Gemini 3.6 Flash) credential. |
+| `GEMINI_API_KEY` / `GOOGLE_API_KEY` | Judge model credential. |
+| `GEMINI_MODEL` *(optional)* | Judge model id; defaults to the `gemini-flash-latest` alias. Do not pin a retired dated id. |
 | `LOKI_PUSH_URL` *(optional)* | Loki push endpoint; defaults to a stderr mock. |
 
 ## Files
@@ -171,4 +178,5 @@ infisical run --env=dev -- python3 guardian_evaluator.py
 | File | Description |
 | --- | --- |
 | `guardian_evaluator.py` | The Guardian class, egress scanner, Discernment prompt, routing, observability, and a runnable offline demo. |
+| `approval-gates.md` | What a human-approval stop must guarantee: opaque ids, single-use transitions, re-checks at the click, no agent holding a send tool, and the conditions for an unattended scheduled message. |
 | `requirements.txt` | `google-genai` (only needed for the live Gemini judge). |

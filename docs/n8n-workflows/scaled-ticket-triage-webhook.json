@@ -3,9 +3,9 @@
   "nodes": [
     {
       "parameters": {
-        "content": "## 🚀 Advanced Webhook — Scaled Event-Driven Ticket Triage (NoéMI Accelerator 3)\n- **1. Batch Handling:** `Webhook` (`POST /webhook/practitioner-advanced`) + `Split Batch` unpacks incoming event bursts (`body.events` array).\n- **2. Data Cleaning & Validation:** `Clean & Normalize Data` trims/normalizes fields (`ticket_id`, `customer_name`, `priority`) before `Validate Data` filters incomplete items to `Log Invalid Item`.\n- **3. External API & Resilience (`resilience_helpers.js`):** `External API (Enrich)` calls external enrichment with exponential backoff retry (`maxTries: 3`) + `continueOnFail` error routing to `Log API Error`.\n- **4. Multi-Destination Fan-out:** Valid enriched items are formatted in `Clean Data` and dispatched in parallel to `Dest 1: DB Log` and `Dest 2: Email API`.",
-        "height": 170,
-        "width": 1480,
+        "content": "## 🚀 Advanced Webhook — Scaled Event-Driven Ticket Triage (NoéMI Accelerator 3)\n- **1. Authenticated Batch Handling:** `Webhook` (`POST /webhook/practitioner-advanced`, `headerAuth` with placeholder credential) + `Split Batch` unpacks incoming event bursts (`body.events` array).\n- **2. Data Cleaning & Validation:** `Clean & Normalize Data` trims/normalizes fields (`ticket_id`, `customer_name`, `priority`) and computes `is_valid`; `Validate Data` checks `is_valid === true` and routes incomplete items to `Format Invalid Item` → `Log Invalid Item`.\n- **3. External API & Fixed-Interval Retry:** `External API (Enrich)` calls a placeholder enrichment URL with non-PII parameters (`ticket_id`, `priority`) using n8n's fixed-interval retry (`maxTries: 3`, `waitBetweenTries: 1000` ms — 3 attempts, 1s apart; no exponential backoff) + `continueOnFail` error routing to `Format API Error` → `Send Error Alert`.\n- **4. Multi-Destination Fan-out:** `Clean Data` reads ticket fields from `Clean & Normalize Data`, merges the enrichment response, and dispatches non-PII payloads in parallel to `Dest 1: DB Log` and `Dest 2: Email API` (all external endpoints use `REPLACE_WITH_YOUR_*` placeholders).",
+        "height": 190,
+        "width": 1680,
         "color": 5
       },
       "id": "e1000001-1111-4111-8111-000000000001",
@@ -14,13 +14,14 @@
       "typeVersion": 1,
       "position": [
         -1136,
-        -40
+        -60
       ]
     },
     {
       "parameters": {
         "httpMethod": "POST",
         "path": "practitioner-advanced",
+        "authentication": "headerAuth",
         "options": {}
       },
       "id": "49ebe9db-7dff-48ce-a11f-8ab0004d9caa",
@@ -31,7 +32,13 @@
         -1136,
         496
       ],
-      "webhookId": "580a0248-cc3c-4bc7-a595-3592ab9b386b"
+      "webhookId": "580a0248-cc3c-4bc7-a595-3592ab9b386b",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_YOUR_HEADER_AUTH_CREDENTIAL_ID",
+          "name": "Webhook Header Auth"
+        }
+      }
     },
     {
       "parameters": {
@@ -50,7 +57,7 @@
     {
       "parameters": {
         "mode": "runOnceForEachItem",
-        "jsCode": "const raw = $input.item.json;\nconst clean = (val) => (typeof val === 'string' ? val.replace(/\\s+/g, ' ').trim() : '');\n\nconst ticket_id = clean(raw.ticket_id).toUpperCase();\nconst customer_name = clean(raw.customer_name || raw.customer) || 'Unknown Customer';\nconst rawPriority = clean(raw.priority).toLowerCase();\nconst priority = ['high', 'medium', 'low', 'critical'].includes(rawPriority) ? rawPriority : 'normal';\nconst simulate_error = Boolean(raw.simulate_error);\n\nconst missing_fields = [];\nif (!ticket_id) missing_fields.push('ticket_id');\nif (!clean(raw.customer_name || raw.customer)) missing_fields.push('customer_name');\n\nreturn {\n  json: {\n    ticket_id,\n    customer_name,\n    priority,\n    simulate_error,\n    is_valid: missing_fields.length === 0,\n    missing_fields,\n    cleaned_at: new Date().toISOString()\n  }\n};"
+        "jsCode": "const raw = $input.item.json;\nconst clean = (val) => (typeof val === 'string' ? val.replace(/\\s+/g, ' ').trim() : '');\n\nconst ticket_id = clean(raw.ticket_id).toUpperCase();\nconst customer_name = clean(raw.customer_name || raw.customer);\nconst rawPriority = clean(raw.priority).toLowerCase();\nconst priority = ['high', 'medium', 'low', 'critical'].includes(rawPriority) ? rawPriority : 'normal';\nconst simulate_error = Boolean(raw.simulate_error);\n\nconst missing_fields = [];\nif (!ticket_id) missing_fields.push('ticket_id');\nif (!customer_name) missing_fields.push('customer_name');\n\nreturn {\n  json: {\n    ticket_id,\n    customer_name,\n    priority,\n    simulate_error,\n    is_valid: missing_fields.length === 0,\n    missing_fields,\n    cleaned_at: new Date().toISOString()\n  }\n};"
       },
       "id": "b72e1102-3a91-4c22-9100-112233445566",
       "name": "Clean & Normalize Data",
@@ -64,15 +71,10 @@
     {
       "parameters": {
         "conditions": {
-          "string": [
+          "boolean": [
             {
-              "value1": "={{$json.ticket_id}}",
-              "operation": "isNotEmpty"
-            },
-            {
-              "value1": "={{$json.customer_name}}",
-              "operation": "notEqual",
-              "value2": "Unknown Customer"
+              "value1": "={{$json.is_valid}}",
+              "value2": true
             }
           ]
         }
@@ -100,15 +102,23 @@
               "value": "REJECTED_INVALID_PAYLOAD"
             },
             {
-              "name": "RawData",
-              "value": "={{JSON.stringify($json)}}"
+              "name": "TicketID",
+              "value": "={{ $json.ticket_id || 'MISSING' }}"
+            },
+            {
+              "name": "Priority",
+              "value": "={{ $json.priority }}"
+            },
+            {
+              "name": "CleanedAt",
+              "value": "={{ $json.cleaned_at }}"
             }
           ]
         },
         "options": {}
       },
       "id": "47b59ba5-42e9-4899-83e8-51e9cfc6d32c",
-      "name": "Log Invalid Item",
+      "name": "Format Invalid Item",
       "type": "n8n-nodes-base.set",
       "typeVersion": 1,
       "position": [
@@ -118,17 +128,56 @@
     },
     {
       "parameters": {
-        "url": "={{ $json.simulate_error ? 'https://httpbin.org/status/503' : 'https://httpbin.org/anything' }}",
+        "method": "POST",
+        "url": "REPLACE_WITH_YOUR_DEAD_LETTER_LOG_URL",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "status",
+              "value": "={{$json.Status}}"
+            },
+            {
+              "name": "error_reason",
+              "value": "={{$json.ErrorReason}}"
+            },
+            {
+              "name": "ticket_id",
+              "value": "={{$json.TicketID}}"
+            },
+            {
+              "name": "priority",
+              "value": "={{$json.Priority}}"
+            },
+            {
+              "name": "cleaned_at",
+              "value": "={{$json.CleanedAt}}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 5000
+        }
+      },
+      "id": "f4c1a830-2290-4b27-9d1a-6c8e4b01a111",
+      "name": "Log Invalid Item",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [
+        -144,
+        704
+      ],
+      "continueOnFail": true
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.simulate_error ? 'REPLACE_WITH_YOUR_ENRICHMENT_API_ERROR_TEST_URL' : 'REPLACE_WITH_YOUR_ENRICHMENT_API_URL' }}",
         "sendQuery": true,
         "queryParameters": {
           "parameters": [
             {
               "name": "enrichment_id",
               "value": "={{$json.ticket_id}}"
-            },
-            {
-              "name": "customer",
-              "value": "={{$json.customer_name}}"
             },
             {
               "name": "priority",
@@ -179,27 +228,31 @@
         "values": {
           "string": [
             {
+              "name": "TicketID",
+              "value": "={{ $('Clean & Normalize Data').item.json.ticket_id }}"
+            },
+            {
+              "name": "Priority",
+              "value": "={{ $('Clean & Normalize Data').item.json.priority }}"
+            },
+            {
               "name": "ErrorReason",
-              "value": "External API Failed after exponential backoff retries (Külső szolgáltatás hibája)"
+              "value": "External API failed after fixed-interval retries (3 attempts, 1s apart)"
             },
             {
-              "name": "ResiliencePattern",
-              "value": "Exponential Backoff with Jitter (scripts/resilience_helpers.js: maxRetries=3, baseDelayMs=1000)"
-            },
-            {
-              "name": "AlertChannel",
-              "value": "#ops-incident-alerts"
+              "name": "RetryPolicy",
+              "value": "Fixed-interval retry (maxTries: 3, waitBetweenTries: 1000ms)"
             },
             {
               "name": "ErrorDetails",
-              "value": "={{ typeof $json.error === 'object' ? JSON.stringify($json.error) : String($json.error || 'HTTP 503 Service Unavailable') }}"
+              "value": "={{ typeof $json.error === 'object' ? JSON.stringify($json.error) : String($json.error || 'External API request failed') }}"
             }
           ]
         },
         "options": {}
       },
       "id": "8b658440-b22e-4f10-af0f-ed945f2d5f47",
-      "name": "Log API Error",
+      "name": "Format API Error",
       "type": "n8n-nodes-base.set",
       "typeVersion": 1,
       "position": [
@@ -209,20 +262,63 @@
     },
     {
       "parameters": {
+        "method": "POST",
+        "url": "REPLACE_WITH_YOUR_ERROR_ALERT_WEBHOOK_URL",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "ticket_id",
+              "value": "={{$json.TicketID}}"
+            },
+            {
+              "name": "priority",
+              "value": "={{$json.Priority}}"
+            },
+            {
+              "name": "error_reason",
+              "value": "={{$json.ErrorReason}}"
+            },
+            {
+              "name": "retry_policy",
+              "value": "={{$json.RetryPolicy}}"
+            },
+            {
+              "name": "error_details",
+              "value": "={{$json.ErrorDetails}}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 5000
+        }
+      },
+      "id": "c7e9b510-8a41-4d38-b24f-9d1a02c5e222",
+      "name": "Send Error Alert",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [
+        288,
+        560
+      ],
+      "continueOnFail": true
+    },
+    {
+      "parameters": {
         "keepOnlySet": true,
         "values": {
           "string": [
             {
               "name": "FinalTicketID",
-              "value": "={{$json.args.enrichment_id}}"
-            },
-            {
-              "name": "CustomerName",
-              "value": "={{$json.args.customer}}"
+              "value": "={{ $('Clean & Normalize Data').item.json.ticket_id }}"
             },
             {
               "name": "Priority",
-              "value": "={{$json.args.priority}}"
+              "value": "={{ $('Clean & Normalize Data').item.json.priority }}"
+            },
+            {
+              "name": "EnrichmentData",
+              "value": "={{ JSON.stringify($json) }}"
             },
             {
               "name": "Status",
@@ -244,7 +340,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "https://httpbin.org/post",
+        "url": "REPLACE_WITH_YOUR_AUDIT_LOG_URL",
         "sendBody": true,
         "bodyParameters": {
           "parameters": [
@@ -257,20 +353,26 @@
               "value": "={{$json.FinalTicketID}}"
             },
             {
-              "name": "customer_name",
-              "value": "={{$json.CustomerName}}"
-            },
-            {
               "name": "priority",
               "value": "={{$json.Priority}}"
             },
             {
+              "name": "enrichment_data",
+              "value": "={{$json.EnrichmentData}}"
+            },
+            {
+              "name": "status",
+              "value": "={{$json.Status}}"
+            },
+            {
               "name": "message",
-              "value": "=Adatbázisba mentve: {{$json.FinalTicketID}} ({{$json.CustomerName}} - {{$json.Priority}})"
+              "value": "=Saved to audit log: {{$json.FinalTicketID}} ({{$json.Priority}})"
             }
           ]
         },
-        "options": {}
+        "options": {
+          "timeout": 5000
+        }
       },
       "id": "9b7bbe4b-1ddd-4bfc-a9dd-a71f44d7b4e0",
       "name": "Dest 1: DB Log",
@@ -284,7 +386,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "https://httpbin.org/post",
+        "url": "REPLACE_WITH_YOUR_NOTIFICATION_API_URL",
         "sendBody": true,
         "bodyParameters": {
           "parameters": [
@@ -297,20 +399,22 @@
               "value": "={{$json.FinalTicketID}}"
             },
             {
-              "name": "customer_name",
-              "value": "={{$json.CustomerName}}"
-            },
-            {
               "name": "priority",
               "value": "={{$json.Priority}}"
             },
             {
+              "name": "status",
+              "value": "={{$json.Status}}"
+            },
+            {
               "name": "message",
-              "value": "=Email értesítés kiküldve: {{$json.FinalTicketID}} ({{$json.CustomerName}} - {{$json.Priority}})"
+              "value": "=Notification sent for ticket {{$json.FinalTicketID}} (priority: {{$json.Priority}})"
             }
           ]
         },
-        "options": {}
+        "options": {
+          "timeout": 5000
+        }
       },
       "id": "ac45ccee-3947-4d74-806d-d479aac06374",
       "name": "Dest 2: Email API",
@@ -318,7 +422,7 @@
       "typeVersion": 4.1,
       "position": [
         288,
-        400
+        368
       ]
     }
   ],
@@ -368,6 +472,17 @@
         ],
         [
           {
+            "node": "Format Invalid Item",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Invalid Item": {
+      "main": [
+        [
+          {
             "node": "Log Invalid Item",
             "type": "main",
             "index": 0
@@ -397,7 +512,18 @@
         ],
         [
           {
-            "node": "Log API Error",
+            "node": "Format API Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format API Error": {
+      "main": [
+        [
+          {
+            "node": "Send Error Alert",
             "type": "main",
             "index": 0
           }

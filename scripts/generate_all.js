@@ -10,6 +10,7 @@ const {
     readConfig
 } = require('./context_helpers');
 const { buildContextFile, LAYERS_ENV } = require('./context_layers');
+const { readmeWithInventory, renderReadmeInventory } = require('./readme_inventory');
 
 const defaultConfigPath = path.join(__dirname, '../mcp.config.json');
 const agentsMdPath = path.join(__dirname, '../AGENTS.md');
@@ -135,6 +136,25 @@ function generateSkillsDist() {
     return true;
 }
 
+/**
+ * README inventory region. Counts come from the live tree (discoverAgents and
+ * the website panel's unit rules), not from a hand-edited sentence. Independent
+ * of mcp.config.json, same as skills-dist, so a config override cannot perturb it.
+ */
+function generateReadmeInventory() {
+    console.log('Generating README inventory block...');
+    const readmePath = path.join(repoRoot, 'README.md');
+    const readme = fs.readFileSync(readmePath, 'utf8');
+    const next = readmeWithInventory(readme, renderReadmeInventory(repoRoot));
+    if (next === readme) {
+        console.log('README.md inventory block already matches the tree.');
+        return true;
+    }
+    fs.writeFileSync(readmePath, next, 'utf8');
+    console.log('Updated README.md inventory block.');
+    return true;
+}
+
 function run() {
     const { configOverride } = parseCliArgs(process.argv.slice(2));
 
@@ -171,6 +191,13 @@ function run() {
         generateSkillsDist();
     } catch (error) {
         console.error(`Error generating skills-dist/: ${error.message}`);
+        success = false;
+    }
+
+    try {
+        generateReadmeInventory();
+    } catch (error) {
+        console.error(`Error generating the README inventory block: ${error.message}`);
         success = false;
     }
 

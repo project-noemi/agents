@@ -2,7 +2,6 @@
 # The canonical implementation path for Project NoéMI is Node.js.
 # See REQUIREMENTS.md Section 8 and AGENTS.md for details.
 
-import os
 
 def run_seo_agent(video_path):
     """

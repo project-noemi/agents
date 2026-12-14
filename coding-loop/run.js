@@ -143,7 +143,7 @@ function parseArgs(argv) {
   const list = Array.isArray(argv) ? argv : [];
   for (let i = 0; i < list.length; i += 1) {
     const flag = String(list[i]);
-    if (Object.prototype.hasOwnProperty.call(VALUE_FLAGS, flag)) {
+    if (Object.hasOwn(VALUE_FLAGS, flag)) {
       const value = list[i + 1];
       if (value === undefined || value === null || String(value) === '' || String(value).startsWith('--')) {
         throw usageError(`${flag} needs a value.`);

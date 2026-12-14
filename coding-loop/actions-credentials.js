@@ -160,7 +160,7 @@ function credentialsForRun({
   }
   const out = {};
   for (const name of secretNamesFor(env)) {
-    const raw = Object.prototype.hasOwnProperty.call(source, name) && source[name] != null
+    const raw = Object.hasOwn(source, name) && source[name] != null
       ? String(source[name])
       : '';
     out[name] = classifyPlainOutput(raw).value;

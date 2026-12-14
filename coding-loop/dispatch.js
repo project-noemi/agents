@@ -59,7 +59,7 @@ function prepareImplementation({
   // `Fixes #7` inside them would close ANOTHER issue on merge and `@user`
   // would page someone. neutralizeForgeRefs puts both in code spans, so the
   // loop's own link line below is the only closing keyword in the body.
-  const rawTitle = String((issue && issue.title) || 'issue ' + number).slice(0, 60);
+  const rawTitle = String((issue && issue.title) || `issue ${number}`).slice(0, 60);
   const title = `feat: ${neutralizeForgeRefs(rawTitle)}`;
   return {
     status: 'ready',

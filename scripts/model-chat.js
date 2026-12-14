@@ -19,7 +19,15 @@
  *   an outage to re-queue. LiteLLM's status for a spent budget moved across
  *   releases (400, then 429, then 422), so classification reads the error
  *   body's `type`, and the original status stays in `upstreamStatus`. A 429
- *   that is really a budget must not be retried as a rate limit.
+ *   that is really a budget must not be retried as a rate limit. An HTML
+ *   Cloudflare challenge (status usually 403) is `code: 'cloudflare-challenge'`
+ *   with the same status: the log names cf-ray and server and does not paste
+ *   the page. It is not a budget refusal. The token is never logged.
+ *
+ * HEADERS
+ *   Every request sends Accept and User-Agent from scripts/gateway-http.js.
+ *   https.request does not, and the gateway's OWASP ruleset answers that
+ *   with a Cloudflare HTML 403.
  *
  * Only `choices[0].message.content` is parsed. `reasoning_content` is the
  * scratchpad and can hold discarded output (advisory premise on #589).
@@ -27,6 +35,13 @@
 
 const http = require('node:http');
 const https = require('node:https');
+const {
+  CLOUDFLARE_CHALLENGE_MESSAGE,
+  gatewayHeaders,
+  headerValue,
+  isCloudflareChallenge,
+  responseDiagnostics,
+} = require('./gateway-http.js');
 
 const DEFAULT_TIMEOUT_MS = 600000;
 const TIMEOUT_CODES = new Set(['UND_ERR_HEADERS_TIMEOUT', 'UND_ERR_BODY_TIMEOUT', 'MODEL_INACTIVITY_TIMEOUT']);
@@ -56,14 +71,6 @@ function redactModelError(text, apiKey) {
     .replace(/\s+/g, ' ')
     .trim()
     .slice(0, 400);
-}
-
-/** One header from a fetch Headers object or a node:http header map. */
-function headerValue(headers, name) {
-  if (!headers) return '';
-  if (typeof headers.get === 'function') return String(headers.get(name) || '');
-  const value = headers[name] != null ? headers[name] : headers[name.toLowerCase()];
-  return value == null ? '' : String(Array.isArray(value) ? value[0] : value);
 }
 
 function hostOf(apiBase) {
@@ -115,12 +122,12 @@ function postJson(url, { apiKey, body, timeoutMs, headers = {} }) {
       port: u.port || undefined,
       path: `${u.pathname}${u.search}`,
       method: 'POST',
-      headers: {
+      headers: gatewayHeaders({
         'Content-Type': 'application/json',
         Authorization: `Bearer ${apiKey}`,
         'Content-Length': payload.length,
         ...headers,
-      },
+      }),
     }, (res) => {
       const chunks = [];
       res.on('data', (chunk) => chunks.push(chunk));
@@ -226,6 +233,44 @@ function parseJsonObject(text) {
 }
 
 /**
+ * Error for a non-2xx model response. A Cloudflare HTML challenge becomes a
+ * short `cloudflare-challenge` message (status unchanged, so 403 is still not
+ * retried) instead of a slice of the page. JSON refusals keep the previous
+ * budget-or-forbidden classification. cf-ray and server are appended when the
+ * response sent them. The token is redacted from the body and from those
+ * header values.
+ */
+function formatModelHttpError({ label, model, status, headers, raw, apiKey } = {}) {
+  const who = [label, model].filter(Boolean).join(' ');
+  const { meta } = responseDiagnostics(headers, apiKey);
+  const where = meta ? ` (${meta})` : '';
+  if (isCloudflareChallenge(raw, headers)) {
+    return httpError(
+      `${who} → ${status} cloudflare-challenge: ${CLOUDFLARE_CHALLENGE_MESSAGE}${where}`,
+      status,
+      { code: 'cloudflare-challenge', upstreamStatus: status },
+    );
+  }
+  const detail = redactModelError(raw, apiKey);
+  const suffix = detail ? `: ${detail}` : '';
+  if (isBudgetOrForbidden(status, raw)) {
+    return httpError(
+      `${who} → ${status} budget-or-forbidden${suffix}${where}`,
+      403,
+      { code: 'budget-or-forbidden', upstreamStatus: status },
+    );
+  }
+  // Retry-After rides on the error so the caller's withRetry can honour it
+  // (coding-loop/http.js retryAfterMs). Absent header: no field, as before.
+  const retryAfter = headerValue(headers, 'retry-after');
+  return httpError(
+    `${who} → ${status}${suffix}${where}`,
+    status,
+    retryAfter ? { headers: { 'retry-after': retryAfter } } : {},
+  );
+}
+
+/**
  * One chat completion that must answer with one JSON object.
  * `normalize`, when given, receives the parsed reply — an object or an array —
  * and returns the object to use, or null to refuse it as unparseable. Without
@@ -263,12 +308,13 @@ async function chatJson({
     : { 'x-litellm-timeout': String(Math.ceil(waitMs / 1000)) };
   let res;
   try {
+    const requestHeaders = gatewayHeaders({
+      Authorization: `Bearer ${apiKey}`,
+      'Content-Type': 'application/json',
+      ...extraHeaders,
+    });
     res = typeof fetchImpl === 'function'
-      ? await fetchImpl(url, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json', ...extraHeaders },
-        body,
-      })
+      ? await fetchImpl(url, { method: 'POST', headers: requestHeaders, body })
       : await postJson(url, { apiKey, body, timeoutMs: waitMs, headers: extraHeaders });
   } catch (err) {
     throw transportError(`${label} ${model}`, err);
@@ -280,23 +326,9 @@ async function chatJson({
     } catch {
       raw = '';
     }
-    const detail = redactModelError(raw, apiKey);
-    const suffix = detail ? `: ${detail}` : '';
-    if (isBudgetOrForbidden(res.status, raw)) {
-      throw httpError(
-        `${label} ${model} → ${res.status} budget-or-forbidden${suffix}`,
-        403,
-        { code: 'budget-or-forbidden', upstreamStatus: res.status },
-      );
-    }
-    // Retry-After rides on the error so the caller's withRetry can honour it
-    // (coding-loop/http.js retryAfterMs). Absent header: no field, as before.
-    const retryAfter = headerValue(res.headers, 'retry-after');
-    throw httpError(
-      `${label} ${model} → ${res.status}${suffix}`,
-      res.status,
-      retryAfter ? { headers: { 'retry-after': retryAfter } } : {},
-    );
+    throw formatModelHttpError({
+      label, model, status: res.status, headers: res.headers, raw, apiKey,
+    });
   }
   let payload;
   try {
@@ -329,7 +361,9 @@ async function chatJson({
 async function listChatModels({ apiBase, apiKey, fetchImpl = fetch }) {
   let res;
   try {
-    res = await fetchImpl(`${apiBase}/models`, { headers: { Authorization: `Bearer ${apiKey}` } });
+    res = await fetchImpl(`${apiBase}/models`, {
+      headers: gatewayHeaders({ Authorization: `Bearer ${apiKey}` }),
+    });
   } catch (err) {
     throw transportError(`models ${apiBase}`, err);
   }
@@ -340,8 +374,9 @@ async function listChatModels({ apiBase, apiKey, fetchImpl = fetch }) {
     } catch {
       raw = '';
     }
-    const detail = redactModelError(raw, apiKey);
-    throw httpError(`Model list → ${res.status}${detail ? `: ${detail}` : ''}`, res.status);
+    throw formatModelHttpError({
+      label: 'Model list', status: res.status, headers: res.headers, raw, apiKey,
+    });
   }
   const body = await res.json();
   return (body && Array.isArray(body.data) ? body.data : []).map((item) => item && item.id).filter(Boolean);
@@ -353,6 +388,7 @@ module.exports = {
   chatJson,
   chatTimeoutMs,
   completionTokenFields,
+  formatModelHttpError,
   isBudgetOrForbidden,
   parseJsonObject,
   parseJsonValue,

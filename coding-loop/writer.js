@@ -11,7 +11,8 @@ const { httpError, modelRetryOptions } = require('./http.js');
 const {
   GATEWAY_DEFAULTS, NEWPUSH_AI_GW, XAI_API, loadModelConfig, normalizeApiBase,
 } = require('../scripts/model-config.js');
-const { chatJson, listChatModels } = require('../scripts/model-chat.js');
+const { chatJson, formatModelHttpError, listChatModels } = require('../scripts/model-chat.js');
+const { gatewayHeaders } = require('../scripts/gateway-http.js');
 
 const NEWPUSH_AI_GW_V1 = `${NEWPUSH_AI_GW}/v1`;
 const DEFAULT_GW_GROK_MODEL = GATEWAY_DEFAULTS.code;
@@ -229,10 +230,18 @@ function grokMessageText(message) {
 
 async function listGrokModels({ apiKey, apiBase = XAI_API, fetchImpl = fetch }) {
   const res = await fetchImpl(`${apiBase}/models`, {
-    headers: { Authorization: `Bearer ${apiKey}` },
+    headers: gatewayHeaders({ Authorization: `Bearer ${apiKey}` }),
   });
   if (!res.ok) {
-    throw httpError(`xAI models → ${res.status}`, res.status);
+    let raw = '';
+    try {
+      raw = typeof res.text === 'function' ? await res.text() : '';
+    } catch {
+      raw = '';
+    }
+    throw formatModelHttpError({
+      label: 'xAI models', status: res.status, headers: res.headers, raw, apiKey,
+    });
   }
   const body = await res.json();
   return (body.data || []).map((item) => item.id);

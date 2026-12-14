@@ -21,13 +21,13 @@ const root = path.join(__dirname, '..');
 
 function workflowOnEvents(yml) {
     const lines = yml.split('\n');
-    const start = lines.findIndex((line) => line === 'on:');
+    const start = lines.indexOf('on:');
     assert.ok(start >= 0, 'workflow must have a top-level on: block');
     const events = [];
     for (let i = start + 1; i < lines.length; i += 1) {
         const line = lines[i];
         if (/^[A-Za-z]/.test(line)) break;
-        const match = line.match(/^  ([a-z_]+):/);
+        const match = line.match(/^ {2}([a-z_]+):/);
         if (match) events.push(match[1]);
     }
     return events;

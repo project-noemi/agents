@@ -40,7 +40,7 @@
     {
       "parameters": {
         "authentication": "webhook",
-        "content": "={{ $json.status === 'rejected' ? '⚠️ Rejected payload' : $json.status === 'external_api_failed' ? '🚨 External API failure' : '🚨 AI enrichment failed' }}\nID: {{ $json.id ?? 'n/a' }}\nErrors: {{ $json.audit.risks.join(', ') }}\nTime: {{ $json.audit.timestamp }}\nExecution: {{ $execution.id }}",
+        "content": "={{ $json.status === 'rejected' ? '⚠️ Rejected payload' : $json.status === 'external_api_failed' ? '🚨 External API failure' : '🚨 AI enrichment failed' }}\nID: {{ String($json.id ?? 'n/a').replace(/@/g, '@\\u200b') }}\nErrors: {{ $json.audit.risks.join(', ').replace(/@/g, '@\\u200b') }}\nTime: {{ $json.audit.timestamp }}\nExecution: {{ $execution.id }}",
         "options": {},
         "embeds": {
           "values": []

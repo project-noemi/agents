@@ -28,7 +28,7 @@
     {
       "parameters": {
         "authentication": "webhook",
-        "content": "=🚨 DocFlow unhandled error\nWorkflow: {{ $json.workflowName }}\nFailed node: {{ $json.failedNode }}\nError: {{ $json.audit.risks[0] }}\nExecution: {{ $json.executionId }}\nTime: {{ $json.audit.timestamp }}",
+        "content": "=🚨 DocFlow unhandled error\nWorkflow: {{ $json.workflowName }}\nFailed node: {{ $json.failedNode }}\nError: {{ $json.audit.risks[0].replace(/@/g, '@\\u200b') }}\nExecution: {{ $json.executionId }}\nTime: {{ $json.audit.timestamp }}",
         "options": {},
         "embeds": {
           "values": []

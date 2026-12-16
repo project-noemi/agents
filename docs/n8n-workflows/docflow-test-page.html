@@ -39,7 +39,9 @@
     <h2>Setup</h2>
     <label for="url">Webhook URL (Production URL)</label>
     <input id="url" type="url" value="http://localhost:5678/webhook/docflow-ingest">
-    <p style="margin-top:8px;font-size:.85rem">The workflow must be published, and the Webhook node's CORS option (Allowed Origins) must be <code>*</code>.</p>
+    <label for="token">Webhook token (<code>X-DocFlow-Token</code> header)</label>
+    <input id="token" type="password" autocomplete="off">
+    <p style="margin-top:8px;font-size:.85rem">The workflow must be published, and the Webhook node's CORS option (Allowed Origins) must be <code>*</code>. The token is the value of the Header Auth credential; this page does not save it.</p>
   </section>
 
   <section>
@@ -101,13 +103,13 @@ async function send(payload) {
   try {
     const res = await fetch($('url').value.trim(), {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'X-DocFlow-Token': $('token').value.trim() },
       body: JSON.stringify(payload)
     });
     const text = await res.text();
     let body = text;
     try { body = JSON.stringify(JSON.parse(text), null, 2); } catch (e) {}
-    status.textContent = 'HTTP ' + res.status;
+    status.textContent = 'HTTP ' + res.status + (res.status === 403 ? ' – check the webhook token' : '');
     status.classList.add(res.ok ? 'ok' : 'err');
     out.textContent = 'Sent:\n' + JSON.stringify(payload, null, 2) + '\n\nResponse:\n' + (body || '(empty)');
     return res.status;

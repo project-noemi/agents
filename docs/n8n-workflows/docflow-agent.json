@@ -103,6 +103,7 @@
       "parameters": {
         "httpMethod": "POST",
         "path": "docflow-ingest",
+        "authentication": "headerAuth",
         "responseMode": "responseNode",
         "options": {}
       },
@@ -114,7 +115,13 @@
       ],
       "id": "f07898fc-871a-4c16-b96f-f999be67d54b",
       "name": "Data Intake Webhook",
-      "webhookId": "59a0b6d7-45a8-4d74-a456-5b943b2d993c"
+      "webhookId": "59a0b6d7-45a8-4d74-a456-5b943b2d993c",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_YOUR_HEADER_AUTH_CREDENTIAL_ID",
+          "name": "Webhook Header Auth"
+        }
+      }
     },
     {
       "parameters": {
@@ -627,7 +634,7 @@
     },
     {
       "parameters": {
-        "content": "## Setup\n1. Add Gemini + Discord credentials\n2. Set the delivery URL and the Data Table\n3. Settings → Error workflow → choose the Error Handler\n4. Publish, then use the production webhook URL",
+        "content": "## Setup\n1. Add Gemini + Discord + webhook Header Auth credentials\n2. Set the delivery URL and the Data Table\n3. Settings → Error workflow → choose the Error Handler\n4. Publish, then use the production webhook URL",
         "height": 150,
         "width": 360,
         "color": 7

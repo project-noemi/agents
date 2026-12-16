@@ -1,3 +1,5 @@
+> **Scope.** These rules govern work in this repository and in forks of it, including the [configuration layers](docs/configuration-layers.md) an organisation adds. A repository that includes this library read-only, for example as a git submodule, is governed by its own instructions: see [Consuming the Library as a Reference](docs/CONSUMING_AS_REFERENCE.md).
+
 # 🪪 Machine identity (mandatory)
 
 Every agent (Codex, Claude Code, Gemini, Cursor, or any other) opens pull requests only as the `noemi-agent` machine identity:

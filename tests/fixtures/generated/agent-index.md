@@ -1,6 +1,6 @@
 ## Agent Index
 
-47 agent specifications across 11 domains:
+48 agent specifications across 11 domains:
 
 | Domain | Agent | Role | Spec File |
 |--------|-------|------|-----------|

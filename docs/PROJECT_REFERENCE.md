@@ -909,6 +909,7 @@ This document serves as the entry point to the NoéMI Agents Library. Below is a
 | [`docs/CLARIFICATIONS.md`](CLARIFICATIONS.md) | Clarifications and FAQs |
 | [`docs/AGENT_TEMPLATE.md`](AGENT_TEMPLATE.md) | Canonical template for all agent specifications |
 | [`docs/AGENT_INDEX.md`](AGENT_INDEX.md) | Generated index of every agent specification, with its role |
+| [`docs/CONSUMING_AS_REFERENCE.md`](CONSUMING_AS_REFERENCE.md) | Including the library read-only in a product repository, with the host's rules winning |
 | [`docs/AI_REVIEW_GOVERNANCE.md`](AI_REVIEW_GOVERNANCE.md) | Cross-model review framework: the three gates, severity rubric, carve-out, and phased rollout |
 | [`docs/RELEASE_PROCESS.md`](RELEASE_PROCESS.md) | CalVer `YYYY.MM.DD` promotion, tagging, and the weekly human-gated digest |
 | [`docs/MACHINE_IDENTITY.md`](MACHINE_IDENTITY.md) | Machine identity register — separating producing and reviewing agents by credential |

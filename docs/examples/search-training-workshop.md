@@ -73,7 +73,7 @@ No real user data, no real search history, and no changes made without the room'
 
 Facilitator notes:
 
-- If the Admin console does not yet show the new control, say so — Google's notice says it is available on or before 14 December 2026. Do not improvise a path; use the notice's path and check again after that date.
+- If the Admin console does not show the new control, say so — Google's notice put its availability on or before 14 December 2026. Do not improvise a path; use the notice's path and check again later.
 - Do not change a live organisation's setting during the workshop. The demo finds the current state and drafts the decision; the change itself is a separate, approved action.
 - Pair this with the Doorman and 1Claw workshops: Doorman watches the agent in action, 1Claw keeps secrets out of the model, and this session keeps the team's everyday search behaviour out of model training unless someone explicitly chooses otherwise.
 
@@ -94,7 +94,7 @@ A business that installs only the technical safeguards still has a policy gap: i
 - **Guardian Layer:** governance as code includes governance as a written, dated decision. A setting enforced in the Admin console is the Guardian Layer's policy half; the written paragraph from step 4 is its audit trail.
 - **Phase 0 Security Baseline:** add "model-training settings reviewed" to the baseline checklist, next to "secrets in a vault" and "agent watched by a guardian."
 
-**One Monday action:** on 14 December 2026, when the admin control becomes available, open the Admin console, read the current Web & App Activity and Search Personalization values, and write down what the new setting will inherit on 12 January 2027. That one paragraph is the whole workshop's output — and the decision that follows it is the organisation's, not Google's.
+**One audit action:** open the Admin console, read the current Web & App Activity and Search Personalization values, and write down what the Search services generative AI model training setting inherits — or inherited — from them. That one paragraph is the whole workshop's output — and the decision that follows it is the organisation's, not Google's.
 
 ---
 

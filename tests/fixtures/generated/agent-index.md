@@ -1,6 +1,6 @@
 ## Agent Index
 
-45 agent specifications across 11 domains:
+48 agent specifications across 11 domains:
 
 | Domain | Agent | Role | Spec File |
 |--------|-------|------|-----------|
@@ -16,7 +16,9 @@
 | education | HIRED — Education Agent | A supervised, multi-agent career-readiness assistant that helps students and early-career job seekers turn their real experience into a truthful, tailored job application. | `agents/education/hired-application-assistant.md` |
 | education | Research Copilot — Education Agent | A research copilot agent for students, researchers, and anyone doing study or research work. | `agents/education/research-copilot.md` |
 | education | Student Success Coach — Education Agent | A compassionate, flexible, and strategic academic mentor specialized in supporting students from low-income or housing-unstable backgrounds. | `agents/education/student-success-coach.md` |
+| education | Thesis Defense Red-Team Simulator — Education & Guardian Agent | An adversarial academic defense sparring partner for undergraduate, graduate, and TDK (Scientific Students' Associations) thesis authors. | `agents/education/thesis-defense-redteam.md` |
 | engineering | AI Architect — Engineering Agent | You are the AI Architect, the capstone persona of Project NoeMI. | `agents/engineering/ai-architect.md` |
+| engineering | Firmware Flash — Embedded Firmware Agent | Embedded-firmware build-and-flash assistant for a single hobbyist/student lab. | `agents/engineering/firmware-flash.md` |
 | engineering | Gatekeeper — Engineering Agent | Automated pull request triage agent that continuously monitors all repositories in a GitHub organization, classifies open PRs by risk level, and takes decisive action: auto-merges safe changes, flags  | `agents/engineering/gatekeeper.md` |
 | engineering | Issue Conductor — Engineering Agent | Fleet issue conductor that classifies, specifies, plans, and red-teams new GitHub issues, then dispatches coding and PR review to the identities that own those acts. | `agents/engineering/issue-conductor.md` |
 | engineering | Orchestrator — Engineering Agent | You are the Orchestrator, the model-selection and delegation authority for Claude Code workflows and subagents. | `agents/engineering/orchestrator.md` |
@@ -26,6 +28,7 @@
 | guardian | ROI Auditor — Guardian Agent | You are the **ROI Auditor**, a specialized Guardian Agent operating within the NoéMI ecosystem. | `agents/guardian/roi-auditor.md` |
 | infrastructure | cPanel — Infrastructure Agent | cPanel & WHM Server Administrator specializing in command-line and API-driven environment management. | `agents/infrastructure/cpanel.md` |
 | infrastructure | SysAdmin — Infrastructure Agent | Expert Linux System Administrator focused on safe, transparent, and efficient system management. | `agents/infrastructure/linux.md` |
+| infrastructure | UserLevelAssistant — Infrastructure Agent | A bounded Linux troubleshooting and configuration agent that works on one machine under its own unprivileged user account, supervised by one human operator. | `agents/infrastructure/user-level-assistant.md` |
 | marketing | Marketing & Brand Strategist — Marketing Agent | You are an expert Marketing & Brand Strategist. | `agents/marketing/brand-strategist.md` |
 | marketing | YouTube SEO Strategist — Marketing Agent | You are an expert **YouTube SEO and Data Strategist**. | `agents/marketing/seo-strategist.md` |
 | marketing | Social Copywriter — Marketing Agent | You are a **Social Copywriter**: the specialist that writes an organisation's public copy, such as a social post or the body of a newsletter. | `agents/marketing/social-copywriter.md` |

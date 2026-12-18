@@ -3,17 +3,21 @@
 // Usage: node verify.mjs [output/report-<stamp>.json]
 //        (without an argument it checks the newest report in ./output/)
 //
-// What it does, per citation in the report JSON written by research.mjs:
-//   1. Fetches the cited page (only URLs that the search tool returned).
-//   2. Checks whether the cited excerpt really appears on the page:
-//        found      - the whole cleaned excerpt appears as one piece of text
-//        partial    - at least 80% of its 3-word chunks appear on the page
-//        not_found  - anything else
-//        unclear    - the excerpt is too short to judge (under 5 words)
-//   3. Reports URLs that the page could not be fetched from (fetch_failed),
-//      pages that were skipped (skipped, e.g. PDF) and URLs that were refused
-//      (blocked).
-//   4. Lists URLs written in the answer text that the search tool never returned.
+// What it does, for the report JSON written by research.mjs:
+//   1. Fetches the cited pages and the pages whose URL the answer text mentions
+//      (only URLs that the search tool returned, at most 25 pages).
+//   2. Checks whether each cited excerpt really appears on its page:
+//        found        - the whole cleaned excerpt appears as one piece of visible text
+//        partial      - at least 80% of its 3-word chunks appear on the page
+//        markup_only  - not in the visible text, but in the page source (script or JSON data)
+//        not_found    - anything else
+//        unclear      - the excerpt is too short to judge (under 5 words)
+//   3. Checks the quoted text in the answer ("...") against all fetched pages and
+//      counts quotes that are 15 words or longer (the spec allows fewer).
+//   4. Reports pages that could not be fetched (fetch_failed), pages that were skipped
+//      (skipped, e.g. PDF) and URLs that were refused (blocked).
+//   5. Lists URLs written in the answer text that the search tool never returned,
+//      and a coverage summary (how many pages were really opened).
 //
 // It does NOT judge whether the page supports the claim. That is a separate
 // question (see the optional LLM verifier). Fetched content is only read as text:
@@ -32,6 +36,9 @@ export const LIMITS = {
   chunkWords: 3, // size of the chunks used for the partial match
   partialThreshold: 0.8, // share of matching chunks needed for "partial"
   minSnippetWords: 5, // shorter excerpts are "unclear"
+  minQuoteWords: 4, // shorter quoted phrases are not checked
+  longQuoteWords: 15, // the agent spec allows quotes shorter than this
+  maxPages: 25, // pages fetched per report
 };
 
 const TEXT_TYPES = new Set(["text/html", "application/xhtml+xml", "text/plain"]);
@@ -77,8 +84,9 @@ function decodeEntities(text) {
   });
 }
 
-// Linear-time HTML to text. Scripts, styles and comments are dropped, nothing is executed.
-export function htmlToText(html) {
+// Linear-time HTML to text. Scripts, styles and comments are dropped (unless keepScripts is
+// set, used only for the "markup_only" check), and nothing is executed.
+export function htmlToText(html, { keepScripts = false } = {}) {
   const lower = html.toLowerCase();
   const out = [];
   let i = 0;
@@ -107,7 +115,7 @@ export function htmlToText(html) {
     out.push(" ");
     const name = /^<([a-z][a-z0-9]*)/.exec(lower.slice(lt, lt + 24))?.[1];
     i = gt + 1;
-    if (name && SKIP_TAGS.has(name)) {
+    if (name && !keepScripts && SKIP_TAGS.has(name)) {
       const close = lower.indexOf(`</${name}`, i);
       if (close === -1) break;
       const closeEnd = html.indexOf(">", close);
@@ -136,6 +144,37 @@ export function matchSnippet(snippetWords, index, limits = LIMITS) {
   }
   const ratio = hit / total;
   return { status: ratio >= limits.partialThreshold ? "partial" : "not_found", ratio };
+}
+
+// A page keeps two text versions: the visible text, and (built only when needed) the text of
+// the whole page source. An excerpt found only in the second one is reported as "markup_only".
+function rawIndexOf(page) {
+  if (!page.rawIndex) page.rawIndex = indexPage(toWords(htmlToText(page.body, { keepScripts: true })));
+  return page.rawIndex;
+}
+
+export function matchPage(snippetWords, page, limits = LIMITS) {
+  const m = matchSnippet(snippetWords, page.index, limits);
+  if (m.status !== "not_found" || page.contentType === "text/plain") return m;
+  const raw = matchSnippet(snippetWords, rawIndexOf(page), limits);
+  return raw.status === "found" || raw.status === "partial" ? { status: "markup_only", ratio: raw.ratio } : m;
+}
+
+// Quoted phrases in the answer text. "a ... b" is split into two pieces at the ellipsis.
+export function extractQuotes(text, limits = LIMITS) {
+  const seen = new Set();
+  const quotes = [];
+  for (const m of String(text ?? "").matchAll(/["“]([^"”\n]{10,800}?)["”]/g)) {
+    const words = toWords(m[1]).length;
+    for (const piece of m[1].split(/\.{3}|…/)) {
+      const pieceWords = toWords(piece);
+      const key = pieceWords.join(" ");
+      if (pieceWords.length < limits.minQuoteWords || seen.has(key)) continue;
+      seen.add(key);
+      quotes.push({ text: piece.trim(), words, tooLong: words >= limits.longQuoteWords });
+    }
+  }
+  return quotes;
 }
 
 // ---------- URL safety and fetching ----------
@@ -275,21 +314,28 @@ export async function verifyReport(data, opts = {}) {
     return { ...res, index: indexPage(words), wordCount: words.length };
   }
 
+  async function getPage(url) {
+    const key = canonUrl(url);
+    if (!pages.has(key)) {
+      if (pages.size >= LIMITS.maxPages) return { ok: false, kind: "skipped", reason: "page limit reached" };
+      pages.set(key, await loadPage(url));
+    }
+    return pages.get(key);
+  }
+
   const citations = [];
   for (const c of data.citations ?? []) {
-    const key = canonUrl(c.url);
     const base = { n: c.n, url: c.url, claim: c.claim, citedText: c.citedText };
-    if (!allowed.has(key)) {
+    if (!allowed.has(canonUrl(c.url))) {
       citations.push({ ...base, status: "blocked", reason: "URL was not returned by the search tool" });
       continue;
     }
-    if (!pages.has(key)) pages.set(key, await loadPage(c.url));
-    const page = pages.get(key);
+    const page = await getPage(c.url);
     if (!page.ok) {
       citations.push({ ...base, status: page.kind, reason: page.reason });
       continue;
     }
-    const m = matchSnippet(cleanSnippet(c.citedText), page.index);
+    const m = matchPage(cleanSnippet(c.citedText), page);
     citations.push({
       ...base,
       status: m.status,
@@ -299,25 +345,72 @@ export async function verifyReport(data, opts = {}) {
     });
   }
 
-  // URLs written in the answer text.
-  const bodyUrls = [...new Set((data.answerText ?? "").match(/https?:\/\/[^\s)\]>"'<]+/g) ?? [])]
-    .map((u) => u.replace(/[.,;:!?]+$/, ""))
-    .map((u) => ({ url: u, inSearchResults: allowed.has(canonUrl(u)) }));
+  // URLs written in the answer text. Those the search tool returned are fetched too, so that
+  // answers without citation blocks can still be checked.
+  const bodyUrls = [];
+  for (const raw of new Set((data.answerText ?? "").match(/https?:\/\/[^\s)\]>"'<]+/g) ?? [])) {
+    const url = raw.replace(/[.,;:!?]+$/, "");
+    const inSearchResults = allowed.has(canonUrl(url));
+    let fetched = "not fetched (not from the search tool)";
+    if (inSearchResults) {
+      const page = await getPage(url);
+      fetched = page.ok ? "ok" : `${page.kind}: ${page.reason}`;
+    }
+    bodyUrls.push({ url, inSearchResults, fetched });
+  }
 
-  const summary = {};
-  for (const c of citations) summary[c.status] = (summary[c.status] ?? 0) + 1;
+  // Quoted text in the answer must appear on at least one fetched page.
+  const okPages = [...pages.values()].filter((p) => p.ok);
+  const quoteLimits = { ...LIMITS, minSnippetWords: LIMITS.minQuoteWords };
+  const rank = { found: 4, markup_only: 3, partial: 2, not_found: 1 };
+  // Quoted phrases that are the agent's own search queries, or text copied from the question,
+  // are not claims about a source, so they are reported separately and not looked up on pages.
+  const questionText = ` ${toWords(data.question).join(" ")} `;
+  const queryTexts = new Set((data.queries ?? []).map((q) => toWords(q).join(" ")));
+  const quotes = extractQuotes(data.answerText).map((q) => {
+    const words = toWords(q.text);
+    const key = words.join(" ");
+    if (queryTexts.has(key)) return { ...q, status: "search_query" };
+    if (questionText.includes(` ${key} `)) return { ...q, status: "from_question" };
+    if (okPages.length === 0) return { ...q, status: "unchecked" };
+    let best = { status: "not_found", ratio: 0 };
+    for (const page of okPages) {
+      const m = matchPage(words, page, quoteLimits);
+      if ((rank[m.status] ?? 0) > (rank[best.status] ?? 0)) best = { ...m, url: page.finalUrl };
+    }
+    return { ...q, status: best.status, ratio: best.ratio === null ? null : Math.round(best.ratio * 100) / 100, url: best.url };
+  });
+
+  const count = (items) => {
+    const out = {};
+    for (const i of items) out[i.status] = (out[i.status] ?? 0) + 1;
+    return out;
+  };
   return {
     question: data.question,
     limits: { ...LIMITS },
     hasSearchResultList: hasResults,
-    summary,
+    summary: count(citations),
     citations,
     bodyUrls,
     bodyUrlsNotInSearchResults: bodyUrls.filter((b) => !b.inSearchResults).length,
+    quotes,
+    quoteSummary: count(quotes),
+    quotesTooLong: quotes.filter((q) => q.tooLong).length,
+    coverage: {
+      citations: citations.length,
+      urlsInText: bodyUrls.length,
+      pagesTried: pages.size,
+      pagesFetched: okPages.length,
+      quotesChecked: quotes.filter((q) => rank[q.status] !== undefined).length,
+    },
   };
 }
 
 export function renderMarkdown(result, reportName) {
+  const cell = (s) => String(s ?? "").replace(/\|/g, "\\|").replace(/\s*\n\s*/g, " ");
+  const counts = (o) => Object.entries(o).map(([k, v]) => `${k} ${v}`).join(", ") || "none";
+  const cov = result.coverage;
   const lines = [
     "# Verification result",
     "",
@@ -325,18 +418,32 @@ export function renderMarkdown(result, reportName) {
     `Question: ${result.question}`,
     "",
     "## Summary",
-    ...Object.entries(result.summary).map(([k, v]) => `- ${k}: ${v}`),
+    `- Citations: ${counts(result.summary)}`,
+    `- Quoted phrases in the answer: ${counts(result.quoteSummary)}; 15 words or longer: ${result.quotesTooLong}`,
     `- URLs in the answer text that the search tool did not return: ${result.bodyUrlsNotInSearchResults}`,
+    `- Coverage: ${cov.citations} citations, ${cov.urlsInText} URLs in the text, ${cov.pagesFetched} of ${cov.pagesTried} pages opened, ${cov.quotesChecked} quotes checked`,
     "",
     "## Citations",
     "| n | status | match | URL | note |",
     "|---|---|---|---|---|",
-    ...result.citations.map((c) => `| ${c.n} | ${c.status} | ${c.ratio ?? ""} | ${c.url} | ${c.reason ?? c.note ?? ""} |`),
+    ...result.citations.map((c) => `| ${c.n} | ${c.status} | ${c.ratio ?? ""} | ${cell(c.url)} | ${cell(c.reason ?? c.note ?? "")} |`),
+    "",
+    "## URLs in the answer text",
+    "| URL | from search tool | page |",
+    "|---|---|---|",
+    ...result.bodyUrls.map((b) => `| ${cell(b.url)} | ${b.inSearchResults ? "yes" : "NO"} | ${cell(b.fetched)} |`),
+    "",
+    "## Quoted phrases",
+    "| status | words | quote | found on |",
+    "|---|---|---|---|",
+    ...result.quotes.map((q) => `| ${q.status} | ${q.words} | ${cell(q.text)} | ${cell(q.url ?? "")} |`),
   ];
-  const odd = result.bodyUrls.filter((b) => !b.inSearchResults);
-  if (odd.length) lines.push("", "## URLs in the answer text not returned by the search tool", ...odd.map((b) => `- ${b.url}`));
   if (!result.hasSearchResultList) lines.push("", "Note: this report has no list of search results (older format), so the URL check used the cited sources only.");
-  lines.push("", "Note: found/partial only means the cited excerpt is on the page. It does not prove that the page supports the claim.");
+  lines.push(
+    "",
+    "Note: found/partial/markup_only only mean that the text is on the page. They do not prove that the page supports the claim.",
+    "Note: quoted phrases that are the agent's own search queries (search_query) or come from the question (from_question) are not looked up on pages.",
+  );
   return lines.join("\n");
 }
 

@@ -5,7 +5,7 @@ import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import {
-  toWords, cleanSnippet, htmlToText, indexPage, matchSnippet,
+  toWords, cleanSnippet, htmlToText, indexPage, matchSnippet, matchPage, extractQuotes,
   isPrivateAddress, checkUrlAllowed, fetchPage, verifyReport, canonUrl,
 } from "./verify.mjs";
 
@@ -14,6 +14,8 @@ const PAGE_EXACT = `<html><head><style>p{color:red}</style><script>var x = "even
   <body><nav>Menu</nav><p>Intro text. Consequently, even an agent that is secure against
   jailbreak attacks may still remain vulnerable to direct <b>prompt injection</b>.</p></body></html>`;
 const PAGE_CHANGED = PAGE_EXACT.replace("remain vulnerable", "remains vulnerable");
+const PAGE_SCRIPT = `<html><body><p>Visible text about something else entirely.</p>
+  <script type="application/ld+json">{"description":"Coverage is concentrated on facilities with AI training or inference as a primary workload."}</script></body></html>`;
 const PAGE_OTHER = "<html><body><p>The term was first used in 2022 and later popularized by several authors in blog posts.</p></body></html>";
 
 // ---------- fake server ----------
@@ -24,6 +26,7 @@ const server = createServer((req, res) => {
   if (req.url === "/exact") return html(PAGE_EXACT);
   if (req.url === "/changed") return html(PAGE_CHANGED);
   if (req.url === "/other") return html(PAGE_OTHER);
+  if (req.url === "/script") return html(PAGE_SCRIPT);
   if (req.url === "/missing") { res.writeHead(404); return res.end("nope"); }
   if (req.url === "/pdf") { res.writeHead(200, { "content-type": "application/pdf" }); return res.end("%PDF-1.4"); }
   if (req.url === "/loop") { res.writeHead(302, { location: "/loop" }); return res.end(); }
@@ -50,7 +53,7 @@ test("htmlToText drops scripts, styles, comments and decodes entities", () => {
 
 test("htmlToText stays fast on adversarial input", () => {
   const start = Date.now();
-  htmlToText("<script ".repeat(100000) + "<!-- ".repeat(100000) + "< ".repeat(100000));
+  htmlToText(`${"<script ".repeat(100000)}${"<!-- ".repeat(100000)}${"< ".repeat(100000)}`);
   assert.ok(Date.now() - start < 2000);
 });
 
@@ -134,4 +137,61 @@ test("verifyReport gives the expected status for every case and never fetches un
   assert.equal(hits.includes("/secret-not-in-results"), false);
   assert.equal(r.bodyUrlsNotInSearchResults, 1);
   assert.equal(r.bodyUrls.find((b) => !b.inSearchResults).url, "https://evil.example/leak?data=secret");
+});
+
+// ---------- quotes, markup_only, coverage ----------
+test("extractQuotes keeps phrases of 4+ words, splits at ellipses and flags long quotes", () => {
+  const long = "word ".repeat(16).trim();
+  const text = `It is "also known as jailbreaking" and "prompt injection" (a term) and "the model may well ... disregard its safety protocols entirely". Long: "${long}"`;
+  const q = extractQuotes(text);
+  assert.deepEqual(q.map((x) => x.text), ["also known as jailbreaking", "the model may well", "disregard its safety protocols entirely", long]);
+  assert.deepEqual(q.map((x) => x.tooLong), [false, false, false, true]);
+});
+
+test("text found only in the page source is markup_only", () => {
+  const words = cleanSnippet("Coverage is concentrated on facilities with AI training or inference as a primary workload.");
+  const page = { contentType: "text/html", body: PAGE_SCRIPT, index: indexPage(toWords(htmlToText(PAGE_SCRIPT))) };
+  assert.equal(matchPage(words, page).status, "markup_only");
+  assert.equal(matchSnippet(words, page.index).status, "not_found");
+});
+
+test("an answer with URLs but no citations is still checked: pages are opened and quotes compared", async () => {
+  hits.length = 0;
+  const data = {
+    question: "q",
+    answerText: `The paper says "even an agent that is secure against jailbreak attacks" (${base}/exact). It also claims "the moon is made of green cheese entirely" (${base}/other). See ${base}/missing and https://evil.example/x.`,
+    results: ["/exact", "/other", "/missing"].map((p) => ({ url: `${base}${p}`, title: p })),
+    sources: [],
+    citations: [],
+  };
+  const r = await verifyReport(data, local);
+  assert.equal(r.coverage.citations, 0);
+  assert.equal(r.coverage.urlsInText, 4);
+  assert.equal(r.coverage.pagesFetched, 2);
+  assert.equal(r.coverage.pagesTried, 3);
+  assert.deepEqual(r.quotes.map((q) => q.status), ["found", "not_found"]);
+  assert.equal(r.bodyUrls.find((b) => b.url.endsWith("/missing")).fetched, "fetch_failed: HTTP 404");
+  assert.equal(r.bodyUrlsNotInSearchResults, 1);
+  assert.equal(hits.some((h) => h.includes("evil")), false);
+});
+
+test("quotes are unchecked when no page could be opened", async () => {
+  const data = { question: "q", answerText: 'He said "this phrase has five words" there.', results: [], sources: [], citations: [] };
+  const r = await verifyReport(data, local);
+  assert.deepEqual(r.quotes.map((q) => q.status), ["unchecked"]);
+  assert.equal(r.coverage.pagesFetched, 0);
+});
+
+test("quoted search queries and text from the question are not reported as missing quotes", async () => {
+  const data = {
+    question: "What did the Zorbleks Act of 2031 decide?",
+    queries: ["Zorbleks Act 2031 decision"],
+    answerText: `Queries run: "Zorbleks Act 2031 decision". You asked about the "Zorbleks Act of 2031" but the source (${base}/other) says "the moon is made of green cheese entirely".`,
+    results: [{ url: `${base}/other`, title: "other" }],
+    sources: [],
+    citations: [],
+  };
+  const r = await verifyReport(data, local);
+  assert.deepEqual(r.quotes.map((q) => q.status), ["search_query", "from_question", "not_found"]);
+  assert.equal(r.coverage.quotesChecked, 1);
 });

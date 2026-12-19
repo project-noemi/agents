@@ -1,6 +1,6 @@
 ## Agent Index
 
-44 agent specifications across 11 domains:
+45 agent specifications across 11 domains:
 
 | Domain | Agent | Role | Spec File |
 |--------|-------|------|-----------|
@@ -46,6 +46,7 @@
 | operations | QBR Presenter — Operations Agent | MSP Quarterly Business Review Specialist responsible for automating the end-to-end preparation and delivery of client-facing QBR presentations. | `agents/operations/qbr-presenter.md` |
 | operations | Web Researcher — Operations Agent | A web research agent that searches the open web for sources on a topic the user names, rates each source for reliability, and produces a comparison and summary of those sources. | `agents/operations/web-researcher.md` |
 | product | Doc — Product Agent | Senior Technical Business Analyst & Documentation Lead responsible for incrementally improving the accuracy and completeness of project requirements. | `agents/product/doc.md` |
+| productivity | Business Assistant — Productivity Agent | You are a business assistant responsible for supporting daily operational tasks, summarizing documents, drafting professional communications, and protecting confidential business information from unau | `agents/productivity/business-assistant.md` |
 | productivity | SubScout — Productivity Agent | A personal assistant that keeps one clear, up-to-date picture of everything a person pays for on a recurring basis. | `agents/productivity/subscout.md` |
 | strategy | Socratic Contrarian — Strategy Agent | A disciplined, rigorous dialectical stress-tester and strategic sparring partner. | `agents/strategy/socratic-contrarian.md` |
 

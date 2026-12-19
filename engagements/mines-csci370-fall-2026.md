@@ -86,5 +86,10 @@ When the Field Session ends:
   `endsOn` date has passed.
 - Branch protection is asserted by this profile but lives in GitHub repository settings,
   which CI cannot read without a token. It is verified by hand; last verified 2026-09-11.
+- **Registration closed 2026-12-19 (Exit Criteria step 2 only).** `endsOn` (2026-12-18) had
+  passed, so `checkBranchModel` failed the audit on `develop` itself and blocked every pull
+  request in the repository. Closing does not block step 1: the promotion PR targets
+  `develop`, which stays a valid target. Steps 1, 3, 4 and 5 are still open. On 2026-12-19,
+  `feat/tools-blueprint-compiler` held 75 commits not yet in `develop`.
 - Origin: Decision [2026-09-11-0001]. The engagement itself predates the profile — it ran
   from 2026-09-01 with its deviations undeclared, which is the gap this layer closes.

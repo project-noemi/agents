@@ -213,9 +213,10 @@ Without Phase 0, scaling AI introduces risk faster than value.
 It is designed to work with orchestrators such as:
 
 * n8n (primary orchestration layer in the NewPush Labs stack)
-* Gemini CLI (Flash via `scripts/resolve-gemini-model.js`, or the stable alias `gemini-flash-latest`)
-* Claude Code
+* Google Antigravity (`agy` CLI, App, and [Remote Agents](docs/tool-usages/antigravity-remote-agents.md) — Google's successor to Gemini CLI; Flash via `scripts/resolve-gemini-model.js`, or the stable alias `gemini-flash-latest`)
+* Claude Code (local CLI / app) and [Claude Duet](docs/tool-usages/claude-duet.md) (always-on cloud assistant)
 * OpenAI Codex
+* [T3 Code](docs/tool-usages/t3-code-orchestrator.md) (multi-provider control plane driving Claude Code, Antigravity, Codex, and Grok Build against a local checkout)
 * LangChain
 * Grok Build (local CLI / TUI — install per platform in [docs/tool-usages/grok-build-local-workspace.md](docs/tool-usages/grok-build-local-workspace.md))
 * Grok hosted Custom Agents / Projects / Skills (the Gems and Custom GPT equivalent; see [docs/tool-usages/grok-custom-agents.md](docs/tool-usages/grok-custom-agents.md))

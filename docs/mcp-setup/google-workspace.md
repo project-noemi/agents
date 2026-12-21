@@ -4,7 +4,7 @@ This guide covers the **generic Google Workspace MCP server pattern** for builde
 
 It is **not** the primary setup guide for:
 
-- Gemini CLI with the official Workspace extension
+- Antigravity CLI (`agy`) with Workspace plugins or `gws`
 - n8n Google Workspace nodes
 
 Use these guides for those paths:

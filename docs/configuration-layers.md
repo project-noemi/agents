@@ -2,7 +2,7 @@
 
 `AGENTS.md` is the upstream baseline that every copy of this repository shares. Organizations that run their own copy, for example an MSP/MSSP managing many customers, and those customers themselves, add rules **in separate layer files**, never by editing `AGENTS.md`. Upstream syncs then never collide with local rules, and every agent sees one explicit, ordered stack.
 
-This guide covers the model, the files, the generator that wires the stack into Claude Code and Gemini CLI, how an MSP and a customer each add a layer, sync safety, and per-tool behaviour.
+This guide covers the model, the files, the generator that wires the stack into `CLAUDE.md` and `GEMINI.md`, how an MSP and a customer each add a layer, sync safety, and per-tool behaviour.
 
 ## The four-layer model
 
@@ -60,7 +60,7 @@ This file holds personal or machine-specific preferences, such as a preferred te
 
 Start from [`org/example/AGENTS.md`](../org/example/AGENTS.md). Write deltas, not a copy of the baseline. Keep each layer short, because every layer loads into every session.
 
-## Generated imports for Claude Code and Gemini CLI
+## Generated imports in `CLAUDE.md` and `GEMINI.md`
 
 `@AGENTS.layers` would import only the *list of paths*, not the files it names. So the stack is expanded by the existing context generator, `scripts/generate_all.js`, through `scripts/context_layers.js`:
 
@@ -86,7 +86,7 @@ The generator resolves `AGENTS.layers` (or `NOEMI_ORG_LAYERS`), skips listed fil
 - **Re-run it** after editing `AGENTS.layers`, after vendoring or removing a layer, and after every upstream or MSP sync. CI (`validate.yml`) regenerates and fails if the committed `CLAUDE.md`/`GEMINI.md` are stale, and `npm run audit` checks them against the expected output.
 - **Do not commit session-specific output.** If `AGENTS.local.md` exists or `NOEMI_ORG_LAYERS` is set, the generator warns: the regenerated files then import your local file or the override stack. Commit `CLAUDE.md`/`GEMINI.md` only as generated from the committed manifest. CI has neither file nor variable, so a stray `@AGENTS.local.md` line fails the freshness check.
 
-Codex, Cursor and other tools do not expand `@` imports. For them, the plain-text instruction at the end of `AGENTS.md` (section **Configuration layers**) tells every agent to read `AGENTS.layers`, each listed file, then `AGENTS.local.md`, with its file tools.
+Antigravity (`agy`, App, and Remote Agents), Codex, Cursor, and other tools do not inline plain `@path` lines. For them, the plain-text instruction at the end of `AGENTS.md` (section **Configuration layers**) tells every agent to read `AGENTS.layers`, each listed file, then `AGENTS.local.md`, with its file tools.
 
 ## How an MSP adds its layer
 
@@ -164,10 +164,11 @@ Each path has exactly one owner, so no sync writes to another owner's files:
 - Imports resolve relative to the importing file. Block-level HTML comments, including the BEGIN/END markers, are stripped before loading.
 - Claude Code does not read `AGENTS.local.md` natively; the generated `@AGENTS.local.md` line is what loads it. A personal `CLAUDE.local.md` still works and loads after `CLAUDE.md`.
 
-### Gemini CLI
+### Antigravity (`agy`, App, and Remote Agents)
 
-- `GEMINI.md` is the default context file; its `@` imports, nested ones included, are processed at load.
-- A missing import produces an error comment in context. The generator skips missing files, so after deleting a layer, re-run `npm run generate` to drop its import.
+- Google transitioned Gemini CLI to **Antigravity CLI (`agy`)** in May 2026. Antigravity loads standalone `AGENTS.md` and `GEMINI.md` files natively as `always_on` rules without frontmatter.
+- In Antigravity's rule loader, plain `@path` lines (the format generated into `GEMINI.md`) resolve to canonical workspace path pointers rather than inlining the target file's contents (unlike `@[label](path)`). Agents on Antigravity therefore follow the plain-text instruction in `AGENTS.md` to read `AGENTS.layers`, each listed layer, and `AGENTS.local.md` with file tools.
+- Re-run `npm run generate` after editing `AGENTS.layers` or removing a layer so `GEMINI.md` does not carry stale path references.
 
 ### Codex
 

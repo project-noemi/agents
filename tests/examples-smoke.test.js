@@ -198,7 +198,7 @@ test('front-door docs frame NoeMI as productivity uplift rather than labor repla
     assert.match(visualsIndex, /lower unit cost on first-pass operational tasks/i);
 });
 
-test('Google Workspace docs separate Gemini CLI, generic MCP, and n8n setup paths', () => {
+test('Google Workspace docs separate Antigravity CLI, generic MCP, and n8n setup paths', () => {
     const gwsMachineSetup = read('docs/mcp-setup/gws-cli-machine-setup.md');
     const geminiQuickstart = read('docs/tool-usages/gemini-workspace-quickstart.md');
     const n8nQuickstart = read('docs/examples/n8n-google-workspace-quickstart.md');
@@ -209,25 +209,25 @@ test('Google Workspace docs separate Gemini CLI, generic MCP, and n8n setup path
     assert.match(gwsMachineSetup, /gws auth setup/);
     assert.match(gwsMachineSetup, /gws auth login -s drive,gmail,sheets/);
     assert.match(gwsMachineSetup, /gws drive files list --params/);
-    assert.match(gwsMachineSetup, /gemini extensions install https:\/\/github\.com\/googleworkspace\/cli/);
+    assert.match(gwsMachineSetup, /agy plugin install https:\/\/github\.com\/googleworkspace\/cli/);
     assert.match(gwsMachineSetup, /not an officially supported Google product/i);
     assert.match(gwsMachineSetup, /Claude Code/);
     assert.match(gwsMachineSetup, /Codex/);
     assert.match(gwsMachineSetup, /Grok Build/);
-    assert.match(geminiQuickstart, /gemini extensions install https:\/\/github\.com\/gemini-cli-extensions\/workspace/);
+    assert.match(geminiQuickstart, /agy plugin install https:\/\/github\.com\/gemini-cli-extensions\/workspace/);
     assert.match(geminiQuickstart, /does \*\*not\*\* use the generic `GOOGLE_CLIENT_ID`/);
     assert.match(geminiQuickstart, /gws-cli-machine-setup\.md/);
-    assert.match(n8nQuickstart, /uses \*\*n8n credentials\*\*, not the Gemini CLI Workspace extension/i);
+    assert.match(n8nQuickstart, /uses \*\*n8n credentials\*\*, not Antigravity CLI \(`agy`\) Workspace plugins/i);
     assert.match(genericGoogleSetup, /generic Google Workspace MCP server pattern/i);
-    assert.match(genericGoogleSetup, /Gemini CLI with the official Workspace extension/i);
+    assert.match(genericGoogleSetup, /Antigravity CLI \(`agy`\) with Workspace plugins or `gws`/i);
     assert.match(genericGoogleSetup, /n8n Google Workspace nodes/i);
     assert.match(clientGuide, /Shared Local Foundation: `gws`/);
     assert.match(clientGuide, /gws-cli-machine-setup\.md/);
-    assert.match(matrix, /Gemini CLI \+ Workspace extension/);
+    assert.match(matrix, /Antigravity CLI \(`agy`\) \+ Workspace plugin \/ `gws`/);
     assert.match(matrix, /n8n Gmail \/ Docs \/ Drive \/ Sheets nodes/);
 });
 
-test('local workspace docs explain CLI-first builder habits across Gemini, Claude, Codex, and Grok', () => {
+test('local workspace docs explain CLI-first builder habits across Antigravity, Claude, Codex, and Grok', () => {
     const overview = read('docs/tool-usages/agentic-local-workspaces.md');
     const google = read('docs/tool-usages/google-local-workspace.md');
     const claude = read('docs/tool-usages/claude-code-local-workspace.md');
@@ -235,30 +235,42 @@ test('local workspace docs explain CLI-first builder habits across Gemini, Claud
     const grok = read('docs/tool-usages/grok-build-local-workspace.md');
     const googleClients = read('docs/mcp-setup/google-workspace-agentic-clients.md');
     const microsoftClients = read('docs/mcp-setup/microsoft-365-agentic-clients.md');
+    const t3Guide = read('docs/tool-usages/t3-code-orchestrator.md');
+    const duetGuide = read('docs/tool-usages/claude-duet.md');
+    const remoteAgentsGuide = read('docs/tool-usages/antigravity-remote-agents.md');
 
     assert.match(overview, /Builders \/ Practitioners/i);
     assert.match(overview, /Accelerators/i);
     assert.match(overview, /CLI is usually the most durable source of truth/i);
-    assert.match(google, /Antigravity/i);
+    assert.match(overview, /t3-code-orchestrator\.md/);
+    assert.match(overview, /claude-duet\.md/);
+    assert.match(overview, /antigravity-remote-agents\.md/);
+    assert.match(google, /Antigravity CLI \(`agy`\)/);
     assert.match(google, /gws-cli-machine-setup\.md/);
-    assert.match(google, /gemini mcp add/);
+    assert.match(google, /mcp_config\.json/);
     assert.match(claude, /gws-cli-machine-setup\.md/);
     assert.match(claude, /claude mcp add/);
     assert.match(codex, /gws-cli-machine-setup\.md/);
     assert.match(codex, /codex mcp add/);
     assert.match(grok, /curl -fsSL https:\/\/x\.ai\/cli\/install\.sh/);
     assert.match(grok, /irm https:\/\/x\.ai\/cli\/install\.ps1/);
-    assert.match(googleClients, /Gemini CLI/);
-    assert.match(googleClients, /Antigravity/);
+    assert.match(googleClients, /Antigravity CLI \(`agy`\)/);
+    assert.match(googleClients, /Antigravity App/);
     assert.match(googleClients, /OpenAI Codex/);
     assert.match(googleClients, /Claude Code app/);
     assert.match(googleClients, /Claude Code CLI/);
     assert.match(googleClients, /Grok Build/);
     assert.match(microsoftClients, /Microsoft 365, also commonly called Office 365/i);
-    assert.match(microsoftClients, /gemini mcp add microsoft365/);
+    assert.match(microsoftClients, /mcp_config\.json/);
     assert.match(microsoftClients, /codex mcp add microsoft365/);
     assert.match(microsoftClients, /claude mcp add microsoft365/);
     assert.match(microsoftClients, /grok mcp add microsoft365/);
+    assert.match(t3Guide, /noemi-agent/);
+    assert.match(t3Guide, /delegate_task/);
+    assert.match(duetGuide, /EEA, the UK, or Switzerland/i);
+    assert.match(duetGuide, /Claude Code/);
+    assert.match(remoteAgentsGuide, /Hosted remote agents/i);
+    assert.match(remoteAgentsGuide, /Network secrets/i);
 });
 
 test('localized operating profile docs separate culture from translation and guard against stereotypes', () => {

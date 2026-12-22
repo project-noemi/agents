@@ -2,7 +2,7 @@
 
 Grok Build is the **local** xAI stack: a terminal agent (`grok`) with a full-screen TUI, headless/`-p` mode, skills, MCP, hooks, and worktrees.
 
-It is the analogue of Gemini CLI, Claude Code CLI, and Codex CLI. It is **not** the same product as grok.com Custom Agents (the Gems / Custom GPT equivalent). For hosted personas, see [`grok-custom-agents.md`](grok-custom-agents.md).
+It is the analogue of Antigravity CLI (`agy`), Claude Code CLI, and Codex CLI. It is **not** the same product as grok.com Custom Agents (the Gems / Custom GPT equivalent). For hosted personas, see [`grok-custom-agents.md`](grok-custom-agents.md).
 
 Official overview: [docs.x.ai/build/overview](https://docs.x.ai/build/overview). Product page: [x.ai/build](https://x.ai/build).
 

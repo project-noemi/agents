@@ -1,6 +1,6 @@
 # Agentic Local Workspaces
 
-Project NoeMI treats Gemini CLI, Claude Code, OpenAI Codex, and Grok Build as **local agentic workspaces**, not just coding tools.
+Project NoeMI treats Antigravity CLI (`agy`), Claude Code, OpenAI Codex, and Grok Build as **local agentic workspaces**, not just coding tools.
 
 They can absolutely write and review code, but that is only one slice of the job. In practice, Builders, Practitioners, and Accelerators also use them to:
 
@@ -34,7 +34,7 @@ The visual surfaces are valuable, but the CLI is usually the most durable source
 
 | Stack | CLI | Visual Surface | Best Fit | Main Tradeoff |
 |------|-----|----------------|----------|---------------|
-| Google | Gemini CLI | Antigravity, Google's IDE-style Gemini workspace layer | Google-heavy local work, fast iteration, Workspace-first flows | Google Workspace has a strong first-party path, but not every external business system is equally turnkey |
+| Google | Antigravity CLI (`agy`, successor to Gemini CLI) | Antigravity App, IDE extensions, and [Remote Agents](antigravity-remote-agents.md) | Google-heavy local work, fast iteration, Workspace-first flows | Reads `AGENTS.md` and `GEMINI.md` natively; Remote Agents on Workspace work accounts cannot attach GitHub repos or OAuth Workspace plugins |
 | Anthropic | Claude Code CLI | Claude Code app | Co-work, repository understanding, interactive editing, MCP-rich local work | Strong interactive experience, but teams still need discipline around repeatable CLI setup |
 | OpenAI | Codex CLI | Codex app and IDE surfaces | Local agentic execution, reviews, worktrees, governed automation, OpenAI-native workflows | Powerful local/project controls, but setup is clearer for practitioners once the CLI basics click |
 | xAI | Grok Build (`grok`) | Grok Build TUI | Local agentic execution with a first-party TUI, headless `-p` mode, skills, MCP, and worktrees | Browser sign-in is the default; this repo has no generated `GROK.md` (it reads `AGENTS.md` and `CLAUDE.md`) |
@@ -78,6 +78,14 @@ For Builders, Practitioners, and Accelerators:
 
 That gives you the best of both worlds: a less intimidating daily workspace and a more reliable operating foundation.
 
+## Multi-Provider Control Planes And Always-On Surfaces
+
+Beyond the four local stacks, three newer surfaces fit into the same NoéMI architecture without replacing the repository as the source of truth:
+
+- **T3 Code** — a bring-your-own-subscription multi-provider control plane driving local Claude Code, Antigravity, Codex, and Grok Build harnesses against a repository checkout, with isolated Git worktrees, cross-provider delegation, and scheduled routines. See [`t3-code-orchestrator.md`](t3-code-orchestrator.md).
+- **Claude Duet** — Anthropic's always-on cloud assistant (included in Pro, Max, Ultra, and Team) with scheduled routines, connected Workspace/Slack apps, and Claude Code handoffs. See [`claude-duet.md`](claude-duet.md).
+- **Antigravity Remote Agents** — Google's cloud execution environments with automatic `AGENTS.md`/`GEMINI.md` loading, scheduled Automations, and `/swarm` parallel workers (subject to Workspace work-account eligibility limits). See [`antigravity-remote-agents.md`](antigravity-remote-agents.md).
+
 ## Hosted Personas Are A Different Surface
 
 ChatGPT Custom GPTs, Gemini Gems, and Grok Custom Agents are **hosted** specialist personas. They do not replace the four local stacks above.
@@ -95,11 +103,14 @@ These bridges do not replace the three primary stacks above; they deepen multi-m
 ## Where To Go Next
 
 - [`google-local-workspace.md`](google-local-workspace.md)
+- [`antigravity-remote-agents.md`](antigravity-remote-agents.md)
 - [`claude-code-local-workspace.md`](claude-code-local-workspace.md)
+- [`claude-duet.md`](claude-duet.md)
 - [`openai-codex-local-workspace.md`](openai-codex-local-workspace.md)
 - [`grok-build-local-workspace.md`](grok-build-local-workspace.md)
 - [`grok-custom-agents.md`](grok-custom-agents.md)
 - [`grok-build-claude-code.md`](grok-build-claude-code.md)
+- [`t3-code-orchestrator.md`](t3-code-orchestrator.md)
 - [`../agents/engineering/orchestrator/README.md`](../agents/engineering/orchestrator/README.md)
 - [`../mcp-setup/google-workspace-agentic-clients.md`](../mcp-setup/google-workspace-agentic-clients.md)
 - [`../mcp-setup/microsoft-365-agentic-clients.md`](../mcp-setup/microsoft-365-agentic-clients.md)

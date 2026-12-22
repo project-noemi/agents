@@ -2,14 +2,14 @@
 
 This guide explains how to connect Microsoft 365, also commonly called Office 365, to the main local agentic clients used in Project NoeMI:
 
-- Gemini CLI
-- Antigravity, Google's IDE-style Gemini workspace layer
+- Antigravity CLI (`agy`, Google's successor to Gemini CLI)
+- Antigravity App and IDE extensions
 - OpenAI Codex
 - Claude Code app
 - Claude Code CLI
 - Grok Build (`grok`)
 
-Unlike Gemini's first-party Google Workspace extension path, the Microsoft 365 story in this repository is standardized around **MCP servers**.
+Unlike Google's Workspace plugin and `gws` paths, the Microsoft 365 story in this repository is standardized around **MCP servers**.
 
 ## What "Microsoft 365" Usually Means Here
 
@@ -40,25 +40,28 @@ Before any client-specific setup:
 3. Grant only the minimum Graph scopes required.
 4. Verify the MCP server can perform one read-only action before enabling writes.
 
-## Gemini CLI
+## Antigravity CLI (`agy`) & Antigravity App
 
-Microsoft 365 in Gemini CLI is handled through MCP:
+Microsoft 365 in Antigravity is handled through MCP. Add the server to `~/.gemini/config/mcp_config.json` (global) or `.agents/mcp_config.json` (workspace), using the Fetch-on-Demand wrapper command so Entra ID or Graph credentials never live in the config file:
 
-```bash
-gemini mcp add microsoft365 -- op run --env-file=.env.template -- node path/to/microsoft-365-mcp.js
+```json
+{
+  "mcpServers": {
+    "microsoft365": {
+      "command": "op",
+      "args": ["run", "--env-file=.env.template", "--", "node", "path/to/microsoft-365-mcp.js"]
+    }
+  }
+}
 ```
 
-Use this path when Gemini is your preferred local shell but the business system is Microsoft-first.
+For a hosted Microsoft 365 MCP server, use a Streamable HTTP endpoint via `serverUrl` (legacy HTTP+SSE endpoints are not supported by Antigravity).
 
-## Antigravity
+Recommended pattern:
 
-For Antigravity, the safest pattern is still:
-
-1. configure the Microsoft 365 MCP path from Gemini CLI first
-2. verify read-only access
-3. use Antigravity as the visual operating layer
-
-That keeps the IDE-style experience grounded in the same repeatable setup.
+1. configure the Microsoft 365 MCP server in `mcp_config.json` and validate read-only access from `agy` first
+2. verify read-only access before enabling write scopes
+3. reuse the exact same configuration automatically in the Antigravity App
 
 ## OpenAI Codex
 

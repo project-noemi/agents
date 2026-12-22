@@ -1,22 +1,21 @@
-# Gemini CLI Modular MCP Setup Guide
+# Antigravity CLI (`agy`) Modular MCP & Context Setup Guide
 
-This guide covers **context generation**, not every possible authentication path for every external tool.
+This guide covers **context generation** (`GEMINI.md` / `AGENTS.md` pointers and layer wiring), not every possible authentication path for every external tool.
 
 Its purpose is simple:
 
-- choose the MCP protocols you want active
-- generate a focused `GEMINI.md`
-- keep Gemini CLI context narrow enough to stay useful
+- choose the MCP protocols you want active in `mcp.config.json`
+- keep generated `GEMINI.md` and workspace rules narrow enough to stay useful in Antigravity CLI (`agy`, Google's successor to Gemini CLI)
 
 If you need actual Google Workspace connectivity, pick the correct runtime guide first:
 
-- [`gemini-workspace-quickstart.md`](gemini-workspace-quickstart.md) for Gemini CLI with the Google Workspace extension
+- [`gemini-workspace-quickstart.md`](gemini-workspace-quickstart.md) for Antigravity CLI (`agy`) with Workspace plugins or `gws`
 - [`../examples/n8n-google-workspace-quickstart.md`](../examples/n8n-google-workspace-quickstart.md) for n8n workflows
 - [`../mcp-setup/google-workspace.md`](../mcp-setup/google-workspace.md) for generic or self-hosted Google MCP server auth
 
 ## Why Modular Context Exists
 
-When you hand Gemini CLI one giant instruction file, three bad things happen:
+When you hand Antigravity CLI one giant instruction file, three bad things happen:
 
 1. token waste
 2. tool confusion
@@ -83,19 +82,21 @@ npm run validate
 
 This confirms the generator, templates, and current protocol inventory still align.
 
-## Step 4: Launch Gemini with the Right Runtime Wrapper
+## Step 4: Launch Antigravity CLI with the Right Runtime Wrapper
 
-If the task needs vault-backed secrets beyond Gemini CLI's own auth state:
+If the task needs vault-backed secrets beyond Antigravity's own account session:
 
 ```bash
-infisical run --env=dev -- gemini
+infisical run --env=dev -- agy
 ```
 
 or
 
 ```bash
-op run --env-file=.env.template -- gemini
+op run --env-file=.env.template -- agy
 ```
+
+For Antigravity's standalone MCP server configuration files (`~/.gemini/config/mcp_config.json` and `.agents/mcp_config.json`), see [`google-local-workspace.md`](google-local-workspace.md).
 
 ## Token-Discipline Rules
 
@@ -110,6 +111,6 @@ When the active MCPs include large Google surfaces like Gmail, Drive, or Sheets:
 
 `mcp.config.json` controls which **instructions** are injected into `GEMINI.md`.
 
-It does **not** install tools, configure Gemini CLI extensions, or create n8n credentials by itself.
+It does **not** install tools, configure Antigravity plugins or `mcp_config.json`, or create n8n credentials by itself.
 
 That is why the runtime-specific setup guides above matter.

@@ -3,6 +3,22 @@
   "nodes": [
     {
       "parameters": {
+        "content": "## Accelerator — Reziliens Eseményvezérelt Router (NoéMI Layer B Lab Sablon)\n- **Sablon jelleg:** Oktatási / laboratóriumi n8n munkafolyamat-sablon (nem élő szolgáltatás). Kizárólag szintetikus tesztadatokkal használja; élesítés előtt kösse be a szervezeti titoktárból származó hitelesítő adatokat és végpontokat.\n- **1. Hitelesített kötegbevitel (`Webhook (Batch Ingestion)`):** `POST /webhook/batch-events` fejléc-hitelesítéssel (`headerAuth`, `REPLACE_WITH_YOUR_HEADER_AUTH_CREDENTIAL_ID`). Fogad egyetlen objektumot, `events` tömböt vagy 1–100 elemű JSON tömböt.\n- **2. Adattisztítás, PII-minimalizálás és validálás (`1. Adattisztítás` → `2. Adatellenőrzés`):** Eltávolítja a vezérlőkaraktereket, semlegesíti a chat `@`-említéseket (`@\\u200b`), ellenőrzi az `eventId`, `customerEmail`, `subject` és `priority` (`low | standard | high | urgent`) mezőket. A `customerEmail` ellenőrzése kizárólag memóriában történik — személyes adat nem kerül sem a továbbított elemekbe, sem a naplókba.\n- **3. Kötegelt külső API-gazdagítás és fix időközű újrapróbálkozás (`3. Külső API Hívás` → `4. API Hiba vizsgálat` → `5. Hibaág`):** Helyőrző végpontot hív (`REPLACE_WITH_YOUR_ENRICHMENT_API_URL`, teszthiba esetén `REPLACE_WITH_YOUR_ENRICHMENT_API_ERROR_TEST_URL`; helyi laborpróbához pl. `https://jsonplaceholder.typicode.com/posts/1`), PII-mentes lekérdezési paraméterekkel (`eventId`, `priority`), kötegelt ütemezéssel (`batchSize: 5`, `batchInterval: 1000` ms), `5000` ms időkorláttal és az n8n beépített **fix időközű újrapróbálkozásával** (`retryOnFail: true`, `maxTries: 3`, `waitBetweenTries: 1000` ms — 3 próba, 1 mp-enként, exponenciális backoff nélkül). A sikertelen elemek a `5. Hibaág (Mock Fallback Queue)` ágra kerülnek a többi elem megállítása nélkül.\n- **4. Párhuzamos szimulált célállomások és összesített HTTP-válasz (`6A`, `6B`, `7. Ágak Összefésülése`, `8. Köteg Összesítés`, `9. HTTP Válasz`):** A sikeres elemek párhuzamosan futnak a szimulált DB/audit és a prioritás-alapú Slack/Teams értesítési ágra (`urgent`/`high` → `#incidens-azonnali`, egyébként `#esemeny-ertesitesek`), kanonikus NoéMI `audit_log` (`{ task, inputs, actions, risks, result }`) rekordokkal. A `9. HTTP Válasz` minden lefutási ágon garantáltan válaszol (`200` sikeres köteg, `207` részleges hiba/elutasítás, `400` teljes elutasítás).\n\n### Szintetikus példa (`POST /webhook/batch-events`)\n```json\n[\n  { \"eventId\": \"EVT-1001\", \"customerEmail\": \"synthetic.one@example.com\", \"subject\": \"Fizetési átjáró lassulás\", \"priority\": \"urgent\" },\n  { \"eventId\": \"EVT-1002\", \"customerEmail\": \"synthetic.two@example.com\", \"subject\": \"Heti riport kérés\", \"priority\": \"standard\" }\n]\n```",
+        "height": 380,
+        "width": 1680,
+        "color": 5
+      },
+      "id": "b1f4c7a0-1111-4a11-8111-000000000001",
+      "name": "0. Folyamat Áttekintés (Lab Sablon)",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -560,
+        -400
+      ]
+    },
+    {
+      "parameters": {
         "httpMethod": "POST",
         "path": "batch-events",
         "authentication": "headerAuth",
@@ -15,9 +31,9 @@
       "typeVersion": 2,
       "position": [
         -544,
-        48
+        96
       ],
-      "webhookId": "batch-inquiry",
+      "webhookId": "batch-events-template",
       "credentials": {
         "httpHeaderAuth": {
           "id": "REPLACE_WITH_YOUR_HEADER_AUTH_CREDENTIAL_ID",
@@ -27,15 +43,15 @@
     },
     {
       "parameters": {
-        "jsCode": "const items = $input.all();\nconst result = [];\n\nfor (const item of items) {\n  let body = item.json.body || item.json;\n  \n  if (!Array.isArray(body)) {\n    body = [body];\n  }\n  \n  for (const raw of body) {\n    result.push({\n      json: {\n        eventId: raw.eventId || 'EVT-' + Math.floor(Math.random() * 100000),\n        customerEmail: (raw.customerEmail || '').trim().toLowerCase(),\n        subject: (raw.subject || '').trim(),\n        priority: (raw.priority || 'standard').trim().toLowerCase(),\n        timestamp: new Date().toISOString()\n      }\n    });\n  }\n}\n\nreturn result;"
+        "jsCode": "const first = $input.first();\nconst root = first && first.json && typeof first.json === 'object' ? first.json : {};\nconst rawBody = root.body !== undefined ? root.body : root;\nconst rawEvents = Array.isArray(rawBody)\n  ? rawBody\n  : (rawBody && typeof rawBody === 'object' && Array.isArray(rawBody.events))\n    ? rawBody.events\n    : [rawBody];\n\nconst cleanStr = (val, maxLen = 200) =>\n  typeof val === 'string'\n    ? val.replace(/[\\u0000-\\u001F\\u007F]/g, ' ').replace(/\\s+/g, ' ').trim().slice(0, maxLen)\n    : '';\n\nconst escapeMentions = (val) => val.replace(/@/g, '@\\u200b');\n\nif (rawEvents.length === 0 || rawEvents.length > 100) {\n  return [\n    {\n      json: {\n        eventId: `BATCH-${$execution.id}-INVALID`,\n        safeSubject: '',\n        priority: 'standard',\n        simulateError: false,\n        isValid: false,\n        validationErrors: ['batch_size_must_be_between_1_and_100'],\n        timestamp: new Date().toISOString()\n      },\n      pairedItem: { item: 0 }\n    }\n  ];\n}\n\nconst allowedPriorities = new Set(['low', 'standard', 'high', 'urgent']);\nconst emailRegex = /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/;\nconst idRegex = /^[A-Za-z0-9._:-]{1,64}$/;\nconst seenIds = new Set();\nconst result = [];\n\nfor (const [idx, candidate] of rawEvents.entries()) {\n  const raw = candidate && typeof candidate === 'object' && !Array.isArray(candidate) ? candidate : null;\n  const errors = [];\n\n  if (!raw) {\n    errors.push('item_must_be_json_object');\n  }\n\n  const suppliedId = raw && raw.eventId !== undefined && raw.eventId !== null\n    ? cleanStr(String(raw.eventId), 64)\n    : '';\n  let eventId = `EVT-${$execution.id}-${idx + 1}`;\n  if (suppliedId) {\n    if (!idRegex.test(suppliedId)) {\n      errors.push('invalid_event_id_format');\n    } else if (seenIds.has(suppliedId)) {\n      errors.push('duplicate_event_id_in_batch');\n    } else {\n      eventId = suppliedId;\n      seenIds.add(eventId);\n    }\n  } else {\n    seenIds.add(eventId);\n  }\n\n  // Validate customerEmail in memory only; omit PII from downstream state and logs.\n  const email = raw ? cleanStr(raw.customerEmail, 254).toLowerCase() : '';\n  if (!emailRegex.test(email)) {\n    errors.push('missing_or_invalid_customer_email');\n  }\n\n  const subject = raw ? cleanStr(raw.subject, 160) : '';\n  if (!subject) {\n    errors.push('missing_subject');\n  }\n\n  const rawPriority = raw && raw.priority !== undefined && raw.priority !== null\n    ? cleanStr(String(raw.priority), 32).toLowerCase()\n    : 'standard';\n  const priority = allowedPriorities.has(rawPriority) ? rawPriority : 'standard';\n  if (!allowedPriorities.has(rawPriority)) {\n    errors.push('invalid_priority');\n  }\n\n  result.push({\n    json: {\n      eventId,\n      safeSubject: escapeMentions(subject),\n      priority,\n      simulateError: Boolean(raw && raw.simulateError === true),\n      isValid: errors.length === 0,\n      validationErrors: errors,\n      timestamp: new Date().toISOString()\n    },\n    pairedItem: { item: 0 }\n  });\n}\n\nreturn result;"
       },
       "id": "76242e04-8c62-40ac-b5e0-1b21accfc428",
       "name": "1. Adattisztítás (Sanitize)",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        -336,
-        48
+        -320,
+        96
       ]
     },
     {
@@ -49,17 +65,8 @@
           },
           "conditions": [
             {
-              "id": "valid-email",
-              "leftValue": "={{ $json.customerEmail.includes('@') }}",
-              "rightValue": true,
-              "operator": {
-                "type": "boolean",
-                "operation": "equals"
-              }
-            },
-            {
-              "id": "valid-subject",
-              "leftValue": "={{ $json.subject.length > 0 }}",
+              "id": "valid-event-flag",
+              "leftValue": "={{ $json.isValid }}",
               "rightValue": true,
               "operator": {
                 "type": "boolean",
@@ -76,8 +83,8 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        -112,
-        48
+        -96,
+        96
       ]
     },
     {
@@ -85,28 +92,73 @@
         "assignments": {
           "assignments": [
             {
+              "id": "reject_event_id",
+              "name": "eventId",
+              "value": "={{ $json.eventId }}",
+              "type": "string"
+            },
+            {
+              "id": "reject_priority",
+              "name": "priority",
+              "value": "={{ $json.priority }}",
+              "type": "string"
+            },
+            {
+              "id": "reject_branch",
+              "name": "branch",
+              "value": "rejected",
+              "type": "string"
+            },
+            {
               "id": "reject_reason",
               "name": "rejectStatus",
-              "value": "REJECTED: Hiányzó kötelező mezők vagy érvénytelen e-mail cím.",
+              "value": "={{ 'REJECTED: ' + ($json.validationErrors || []).join(', ') }}",
               "type": "string"
+            },
+            {
+              "id": "reject_audit",
+              "name": "audit_log",
+              "value": "={{ ({ task: 'resilient-event-router', inputs: [$json.eventId, $json.priority], actions: ['sanitize_batch_item', 'validate_event_schema', 'reject_invalid_event'], risks: $json.validationErrors, result: 'rejected', level: 'warn' }) }}",
+              "type": "object"
             }
           ]
         },
+        "includeOtherFields": false,
         "options": {}
       },
       "id": "d99a93c1-cbe8-44a5-a8e1-ce97b3c41a03",
-      "name": "Elutasított események (Reject Log)",
+      "name": "Elutasított események (Mock Reject Log)",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        144,
-        240
+        384,
+        336
       ]
     },
     {
       "parameters": {
-        "url": "https://jsonplaceholder.typicode.com/posts/1",
+        "method": "GET",
+        "url": "={{ $json.simulateError ? 'REPLACE_WITH_YOUR_ENRICHMENT_API_ERROR_TEST_URL' : 'REPLACE_WITH_YOUR_ENRICHMENT_API_URL' }}",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "eventId",
+              "value": "={{ $json.eventId }}"
+            },
+            {
+              "name": "priority",
+              "value": "={{ $json.priority }}"
+            }
+          ]
+        },
         "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 5,
+              "batchInterval": 1000
+            }
+          },
           "timeout": 5000
         }
       },
@@ -118,6 +170,9 @@
         144,
         -16
       ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000,
       "onError": "continueRegularOutput"
     },
     {
@@ -126,13 +181,13 @@
           "options": {
             "caseSensitive": true,
             "leftValue": "",
-            "typeValidation": "loose",
+            "typeValidation": "strict",
             "version": 2
           },
           "conditions": [
             {
               "id": "api-error-check",
-              "leftValue": "={{ $json.error !== undefined }}",
+              "leftValue": "={{ Boolean($json.error) }}",
               "rightValue": true,
               "operator": {
                 "type": "boolean",
@@ -158,45 +213,107 @@
         "assignments": {
           "assignments": [
             {
+              "id": "err_event_id",
+              "name": "eventId",
+              "value": "={{ $('1. Adattisztítás (Sanitize)').item.json.eventId }}",
+              "type": "string"
+            },
+            {
+              "id": "err_priority",
+              "name": "priority",
+              "value": "={{ $('1. Adattisztítás (Sanitize)').item.json.priority }}",
+              "type": "string"
+            },
+            {
+              "id": "err_branch",
+              "name": "branch",
+              "value": "api_fallback",
+              "type": "string"
+            },
+            {
+              "id": "err_retry_policy",
+              "name": "retryPolicy",
+              "value": "Fixed-interval retry (maxTries: 3, waitBetweenTries: 1000ms)",
+              "type": "string"
+            },
+            {
               "id": "err_log",
               "name": "errorResolution",
-              "value": "CRITICAL_FALLBACK: Külső API nem válaszolt. Esemény mentve újrapróbálási sorba.",
+              "value": "={{ 'FALLBACK_QUEUED (szimulált): Külső API nem válaszolt 3 próbálkozás után (' + String($json.error?.message ?? (typeof $json.error === 'object' ? JSON.stringify($json.error) : $json.error) ?? 'unknown_error').replace(/@/g, '@\\u200b').slice(0, 160) + ')' }}",
               "type": "string"
+            },
+            {
+              "id": "err_audit",
+              "name": "audit_log",
+              "value": "={{ ({ task: 'resilient-event-router', inputs: [$('1. Adattisztítás (Sanitize)').item.json.eventId, $('1. Adattisztítás (Sanitize)').item.json.priority], actions: ['call_enrichment_api', 'retry_fixed_interval_3x', 'route_to_fallback_branch'], risks: ['external_enrichment_unavailable'], result: 'fallback_queued', level: 'warn' }) }}",
+              "type": "object"
             }
           ]
         },
+        "includeOtherFields": false,
         "options": {}
       },
       "id": "5621d941-fb43-4acf-b5ee-694a01f42a07",
-      "name": "5. Hibaág (Error Branch / Fallback)",
+      "name": "5. Hibaág (Mock Fallback Queue)",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        624,
-        -112
+        640,
+        -160
       ]
     },
     {
       "parameters": {
         "assignments": {
           "assignments": [
+            {
+              "id": "dest1_event_id",
+              "name": "eventId",
+              "value": "={{ $('1. Adattisztítás (Sanitize)').item.json.eventId }}",
+              "type": "string"
+            },
+            {
+              "id": "dest1_priority",
+              "name": "priority",
+              "value": "={{ $('1. Adattisztítás (Sanitize)').item.json.priority }}",
+              "type": "string"
+            },
+            {
+              "id": "dest1_branch",
+              "name": "branch",
+              "value": "audit_db",
+              "type": "string"
+            },
+            {
+              "id": "dest1_enrichment",
+              "name": "enrichmentSummary",
+              "value": "={{ String($json.tier ?? $json.company?.name ?? $json.id ?? 'enriched').replace(/@/g, '@\\u200b').slice(0, 120) }}",
+              "type": "string"
+            },
             {
               "id": "dest1",
               "name": "databaseRecord",
-              "value": "={{ 'Audit rekord tárolva: ' + $('1. Adattisztítás (Sanitize)').item.json.eventId }}",
+              "value": "={{ 'Szimulált audit rekord előkészítve: ' + $('1. Adattisztítás (Sanitize)').item.json.eventId + ' (' + $('1. Adattisztítás (Sanitize)').item.json.priority + ')' }}",
               "type": "string"
+            },
+            {
+              "id": "dest1_audit",
+              "name": "audit_log",
+              "value": "={{ ({ task: 'resilient-event-router', inputs: [$('1. Adattisztítás (Sanitize)').item.json.eventId, $('1. Adattisztítás (Sanitize)').item.json.priority], actions: ['sanitize_batch_item', 'validate_event_schema', 'enrich_event', 'prepare_audit_record'], risks: [], result: 'delivered', level: 'info' }) }}",
+              "type": "object"
             }
           ]
         },
+        "includeOtherFields": false,
         "options": {}
       },
       "id": "5d08cbf5-6466-43d4-a110-91b7aef89169",
-      "name": "6A. Célállomás 1: Audit Napló / DB",
+      "name": "6A. Célállomás 1: Audit Napló / DB (Szimulált)",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        624,
-        80
+        640,
+        32
       ]
     },
     {
@@ -204,37 +321,98 @@
         "assignments": {
           "assignments": [
             {
+              "id": "dest2_event_id",
+              "name": "eventId",
+              "value": "={{ $('1. Adattisztítás (Sanitize)').item.json.eventId }}",
+              "type": "string"
+            },
+            {
+              "id": "dest2_priority",
+              "name": "priority",
+              "value": "={{ $('1. Adattisztítás (Sanitize)').item.json.priority }}",
+              "type": "string"
+            },
+            {
+              "id": "dest2_branch",
+              "name": "branch",
+              "value": "chat_alert",
+              "type": "string"
+            },
+            {
+              "id": "dest2_channel",
+              "name": "targetChannel",
+              "value": "={{ ['urgent', 'high'].includes($('1. Adattisztítás (Sanitize)').item.json.priority) ? '#incidens-azonnali (szimulált)' : '#esemeny-ertesitesek (szimulált)' }}",
+              "type": "string"
+            },
+            {
               "id": "dest2",
               "name": "chatNotification",
-              "value": "={{ '🚨 Teams/Slack riasztás: ' + $('1. Adattisztítás (Sanitize)').item.json.subject }}",
+              "value": "={{ '[' + $('1. Adattisztítás (Sanitize)').item.json.priority.toUpperCase() + '] Esemény ' + $('1. Adattisztítás (Sanitize)').item.json.eventId + ': ' + $('1. Adattisztítás (Sanitize)').item.json.safeSubject }}",
               "type": "string"
+            },
+            {
+              "id": "dest2_audit",
+              "name": "audit_log",
+              "value": "={{ ({ task: 'resilient-event-router', inputs: [$('1. Adattisztítás (Sanitize)').item.json.eventId, $('1. Adattisztítás (Sanitize)').item.json.priority], actions: ['route_by_priority', 'prepare_chat_notification'], risks: [], result: 'notified', level: 'info' }) }}",
+              "type": "object"
             }
           ]
         },
+        "includeOtherFields": false,
         "options": {}
       },
       "id": "2436e016-e6d2-44a9-ab70-4dc9d215b906",
-      "name": "6B. Célállomás 2: Slack / Teams Értesítés",
+      "name": "6B. Célállomás 2: Slack / Teams Értesítés (Szimulált)",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        624,
-        272
+        640,
+        208
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "append",
+        "numberInputs": 4,
+        "options": {}
+      },
+      "id": "9f71c4a2-3e19-4c88-9b41-7e20d5c8a901",
+      "name": "7. Ágak Összefésülése (Merge Outcomes)",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        928,
+        96
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all();\nconst deliveredIds = new Set();\nconst notifiedIds = new Set();\nconst fallbackIds = new Set();\nconst rejected = [];\n\nfor (const item of items) {\n  const data = item.json || {};\n  if (data.branch === 'audit_db' && data.eventId) {\n    deliveredIds.add(data.eventId);\n  } else if (data.branch === 'chat_alert' && data.eventId) {\n    notifiedIds.add(data.eventId);\n  } else if (data.branch === 'api_fallback' && data.eventId) {\n    fallbackIds.add(data.eventId);\n  } else if (data.branch === 'rejected' && data.eventId) {\n    rejected.push({\n      eventId: data.eventId,\n      reason: data.rejectStatus || 'REJECTED'\n    });\n  }\n}\n\nconst deliveredCount = deliveredIds.size;\nconst fallbackCount = fallbackIds.size;\nconst rejectedCount = rejected.length;\nconst totalEvents = deliveredCount + fallbackCount + rejectedCount;\n\nlet httpStatus = 200;\nlet status = 'BATCH_PROCESSED';\nif (deliveredCount === 0 && fallbackCount === 0) {\n  httpStatus = 400;\n  status = 'BATCH_REJECTED';\n} else if (fallbackCount > 0 || rejectedCount > 0) {\n  httpStatus = 207;\n  status = 'BATCH_PARTIAL';\n}\n\nconst auditLog = {\n  task: 'resilient-event-router-summary',\n  inputs: [`total:${totalEvents}`],\n  actions: ['aggregate_branch_outcomes', 'respond_to_webhook'],\n  risks: [\n    ...(rejectedCount > 0 ? [`rejected:${rejectedCount}`] : []),\n    ...(fallbackCount > 0 ? [`api_fallback:${fallbackCount}`] : [])\n  ],\n  result: status.toLowerCase(),\n  level: httpStatus === 200 ? 'info' : 'warn'\n};\nconsole.error(JSON.stringify(auditLog));\n\nreturn [\n  {\n    json: {\n      httpStatus,\n      responsePayload: {\n        status,\n        summary: {\n          total: totalEvents,\n          delivered: deliveredCount,\n          notified: notifiedIds.size,\n          fallbackQueued: fallbackCount,\n          rejected: rejectedCount\n        },\n        rejected\n      },\n      audit_log: auditLog\n    }\n  }\n];"
+      },
+      "id": "4e83b219-6c44-4d90-a7e2-5c11f09b8e12",
+      "name": "8. Köteg Összesítés (Batch Summary)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1152,
+        96
       ]
     },
     {
       "parameters": {
         "respondWith": "json",
-        "responseBody": "{\n  \"status\": \"BATCH_PROCESSED\",\n  \"message\": \"Az események sikeresen feldolgozva és továbbítva a párhuzamos ágakra.\"\n}",
-        "options": {}
+        "responseBody": "={{ JSON.stringify($json.responsePayload) }}",
+        "options": {
+          "responseCode": "={{ $json.httpStatus }}"
+        }
       },
       "id": "232a8a2b-987d-450f-a95f-8bb71cf47784",
-      "name": "7. HTTP 200 Válasz",
+      "name": "9. HTTP Válasz (Respond to Webhook)",
       "type": "n8n-nodes-base.respondToWebhook",
-      "typeVersion": 1.1,
+      "typeVersion": 1.4,
       "position": [
-        880,
-        128
+        1376,
+        96
       ]
     }
   ],
@@ -273,9 +451,20 @@
         ],
         [
           {
-            "node": "Elutasított események (Reject Log)",
+            "node": "Elutasított események (Mock Reject Log)",
             "type": "main",
             "index": 0
+          }
+        ]
+      ]
+    },
+    "Elutasított események (Mock Reject Log)": {
+      "main": [
+        [
+          {
+            "node": "7. Ágak Összefésülése (Merge Outcomes)",
+            "type": "main",
+            "index": 3
           }
         ]
       ]
@@ -295,30 +484,74 @@
       "main": [
         [
           {
-            "node": "5. Hibaág (Error Branch / Fallback)",
+            "node": "5. Hibaág (Mock Fallback Queue)",
             "type": "main",
             "index": 0
           }
         ],
         [
           {
-            "node": "6A. Célállomás 1: Audit Napló / DB",
+            "node": "6A. Célállomás 1: Audit Napló / DB (Szimulált)",
             "type": "main",
             "index": 0
           },
           {
-            "node": "6B. Célállomás 2: Slack / Teams Értesítés",
+            "node": "6B. Célállomás 2: Slack / Teams Értesítés (Szimulált)",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "6A. Célállomás 1: Audit Napló / DB": {
+    "5. Hibaág (Mock Fallback Queue)": {
       "main": [
         [
           {
-            "node": "7. HTTP 200 Válasz",
+            "node": "7. Ágak Összefésülése (Merge Outcomes)",
+            "type": "main",
+            "index": 2
+          }
+        ]
+      ]
+    },
+    "6A. Célállomás 1: Audit Napló / DB (Szimulált)": {
+      "main": [
+        [
+          {
+            "node": "7. Ágak Összefésülése (Merge Outcomes)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "6B. Célállomás 2: Slack / Teams Értesítés (Szimulált)": {
+      "main": [
+        [
+          {
+            "node": "7. Ágak Összefésülése (Merge Outcomes)",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "7. Ágak Összefésülése (Merge Outcomes)": {
+      "main": [
+        [
+          {
+            "node": "8. Köteg Összesítés (Batch Summary)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "8. Köteg Összesítés (Batch Summary)": {
+      "main": [
+        [
+          {
+            "node": "9. HTTP Válasz (Respond to Webhook)",
             "type": "main",
             "index": 0
           }
@@ -329,13 +562,15 @@
   "active": false,
   "settings": {
     "executionOrder": "v1",
-    "binaryMode": "separate"
+    "binaryMode": "separate",
+    "availableInMCP": false
   },
   "versionId": "be980d9e-ebc4-44a0-adf9-a59323113bef",
   "meta": {
-    "instanceId": "b7d01d25158212b00f6e374569918d547556fcb7e4957b8adbee47d5e233d661"
+    "templateCredsSetupCompleted": false,
+    "instanceId": "REPLACE_WITH_YOUR_INSTANCE_ID"
   },
   "nodeGroups": [],
-  "id": "Kj81PGatDVhbXee2",
+  "id": "resilientEventRouterTemplate",
   "tags": []
 }

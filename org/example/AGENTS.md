@@ -32,8 +32,9 @@
   - Keep it short. Every layer is loaded into every session, and Codex stops
     reading instructions at project_doc_max_bytes (32 KiB by default).
   - Paths in this file are relative to the repository root. If you add
-    `@path` imports here, Claude Code and Gemini CLI resolve them relative to
-    this file's directory.
+    `@path` imports here, Claude Code resolves them relative to this file's
+    directory; Antigravity (`agy`) treats `@path` as a workspace path pointer
+    (use `@[label](path)` to inline a file inside a rule).
 
   These HTML comments are guidance for maintainers. Claude Code strips them
   before loading; other tools may still see them.

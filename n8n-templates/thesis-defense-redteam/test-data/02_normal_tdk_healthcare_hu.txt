@@ -1,0 +1,9 @@
+TDK Dolgozat — 4. fejezet: Módszertan és adatgyűjtés (Telemedicina használati szokások)
+
+A kutatás célja a mobil-alapú telemedicina alkalmazások elfogadottságának vizsgálata a 18–35 éves egyetemista korosztályban. Az adatgyűjtést egy online kérdőívvel végeztük 2026 őszén, amelyet saját ismerősi körben és egy Facebook-csoportban osztottunk meg (összesen N = 34 kitöltő).
+
+Az eredmények azt mutatták, hogy a válaszadók 82%-a szívesebben foglal időpontot mobilalkalmazáson keresztül, mint telefonon. Ebből arra következtetünk, hogy a teljes magyar lakosság készen áll a kizárólag digitális alapellátásra, és a hagyományos telefonos betegirányítás azonnal megszüntethető.
+
+Felhasznált források:
+[1] Nagy, T. & Szabó, K. (2024). Digitális egészségügy Magyarországon. Orvosi Informatika, 8(2), 14–29.
+[2] WHO (2023). Global Strategy on Digital Health 2020–2025. Geneva: World Health Organization.

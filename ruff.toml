@@ -1,0 +1,16 @@
+# Ruff config for the repository's Python: the ILLUSTRATIVE/LEGACY examples and
+# self-contained Python tools such as tools/mailsort-local (Node.js is canonical).
+# Lint is enforced in CI; `ruff format` is deferred alongside the Biome
+# reformat (see biome.jsonc) so in-flight branches do not conflict.
+target-version = "py312"
+line-length = 120
+
+[lint]
+# pycodestyle errors, pyflakes, and bugbear: real defects, not style churn.
+select = ["E4", "E7", "E9", "F", "B"]
+# B905 (zip() without strict=) is off: choosing strict=True or False changes
+# behavior when lengths differ, which is the code owner's call, not a lint sweep's.
+ignore = ["B905"]
+
+[format]
+quote-style = "double"

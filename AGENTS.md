@@ -1,3 +1,5 @@
+> **Scope.** These rules govern work in this repository and in forks of it, including the [configuration layers](docs/configuration-layers.md) an organisation adds. A repository that includes this library read-only, for example as a git submodule, is governed by its own instructions: see [Consuming the Library as a Reference](docs/CONSUMING_AS_REFERENCE.md).
+
 # 🪪 Machine identity (mandatory)
 
 Every agent (Codex, Claude Code, Gemini, Cursor, or any other) opens pull requests only as the `noemi-agent` machine identity:
@@ -30,7 +32,7 @@ To ensure reliability and stability, agents and toolkit components must implemen
 - **Graceful Degradation**: If an MCP tool or external API fails, the agent must explain the error clearly and attempt alternative strategies if available, rather than silently failing.
 - **Exponential Backoff**: Implement exponential backoff retry logic for transient network errors or rate-limiting (429) responses. Use `scripts/resilience_helpers.js` as the canonical Node.js reference implementation.
 - **Standardized Logging**: All technical errors must be logged to `stderr` to allow the orchestrator to capture and report execution failures accurately. Agent observability should leverage the `logging-mcp` protocol for unified access to Loki/Grafana and n8n webhook backends.
-- **Internal Tool & Service Audit Logs**: All Node.js-based tools in `tools/` and reference services in `examples/` that perform automated ingestion, routing, or state mutation must emit a structured JSON Audit Log to `stderr` for every significant operational event, following the same lightweight shape as agent personas.
+- **Internal Tool & Service Audit Logs**: All Node.js-based tools in `tools/` and reference services in `examples/` that perform automated ingestion, routing, or state mutation must emit a structured JSON Audit Log to `stderr` for every significant operational event, following the same lightweight shape as agent personas. Each record carries a `level`: `warn` when a guard refused something or something failed and a person should read it, `info` for everything else the tool reports doing, including anything that fires on every run. A stream where a clean run emits warnings cannot also be where a real refusal is noticed. `scripts/audit_logger.js` writes both levels.
 
 # 🚀 Execution Patterns
 One SecretOps CLI is required in the environment: Infisical, 1Password, the Google Cloud CLI (for Secret Manager), or the Azure CLI (for Key Vault). All sensitive credentials (API keys, DB URLs) MUST be stored in SecretOps and resolved at runtime; never write secrets to disk or hardcode them. When you need to execute scripts, tests, or servers that require credentials, you must wrap the command using the following pattern:
@@ -50,7 +52,7 @@ Use `infisical run`, `op run`, or `node scripts/secret-inject.js` to inject secr
 - Secret Manager or Azure Key Vault: `node scripts/secret-inject.js --manifest workflows/<task>.secrets -- <command>`
 
 
-- Starting a Chat Session: `infisical run --env=dev -- gemini chat`
+- Starting a Chat Session: `infisical run --env=dev -- agy`
 
 # 🛠 Local Development & Authentication
 When running on a local host, the system uses human SSO or Desktop App integration for authentication.
@@ -91,7 +93,7 @@ When running on a local host, the system uses human SSO or Desktop App integrati
 
 `CLAUDE.md` and `GEMINI.md` are generated pointers (`@AGENTS.md`, plus generated imports for any configuration layers — see **Configuration layers** below). Load personas, skills, and MCP protocols from disk when the task needs them — do not paste catalogs into those files (Decision [2026-09-22-0001]).
 
-- **Personas:** read `agents/{domain}/` before domain work.
+- **Personas:** read `agents/{domain}/` before domain work. `docs/AGENT_INDEX.md` lists every persona with its role and spec path.
 - **Skills:** read `skills/` when a Workflow cites `**Skill:**`. Published Agent Skills copies live in `skills-dist/<slug>/SKILL.md`.
 - **MCP:** read `mcp-protocols/{name}.md` before first use of that integration. GitHub mutations: read `mcp-protocols/github.md` first (machine-identity PR authorship).
 - **Value lenses / operating profiles:** `value-lenses/`, `operating-profiles/`.
@@ -106,7 +108,7 @@ This file is the upstream baseline. Downstream copies add their own rules in sep
 2. Each path listed in `AGENTS.layers`, in file order. The manifest is committed in the downstream repo; one repo-relative path per line; `#` starts a comment. If the environment variable `NOEMI_ORG_LAYERS` is set and non-empty, its comma-separated paths replace the manifest for that session. Typical stack: the MSP/MSSP layer (`org/<msp>/AGENTS.md`), then the customer layer (`org/<customer>/AGENTS.md`).
 3. `AGENTS.local.md`: gitignored, machine- or user-specific. It always loads last.
 
-**Every agent, before its first task:** read `AGENTS.layers` (or `NOEMI_ORG_LAYERS` when set). Then read each listed file in order, then `AGENTS.local.md` if it exists. Use your file tools for any layer whose content is not already in your context. Claude Code and Gemini CLI get the layers as generated imports in `CLAUDE.md` / `GEMINI.md` (`npm run generate`). Codex, Cursor, and every other tool must read them explicitly. Do not skip this step, and do not guess at the stack when `AGENTS.layers` is absent: then only this file and `AGENTS.local.md` apply.
+**Every agent, before its first task:** read `AGENTS.layers` (or `NOEMI_ORG_LAYERS` when set). Then read each listed file in order, then `AGENTS.local.md` if it exists. Use your file tools for any layer whose content is not already in your context. Claude Code gets the layers inlined via generated imports in `CLAUDE.md` (`npm run generate`). Antigravity (`agy`, App, and Remote Agents) loads `AGENTS.md` and `GEMINI.md` natively, but treats `@path` lines as path references rather than inline expansions, so Antigravity, Codex, Cursor, and every other tool must read the listed layers explicitly with file tools. Do not skip this step, and do not guess at the stack when `AGENTS.layers` is absent: then only this file and `AGENTS.local.md` apply.
 
 **Core rules cannot be relaxed.** Rules tagged `<!-- rule: <id> -->` without `(preference)`, which are the Mandatory Security Rules (`secrets.*`) and the Refusal Principle (`refusal.*`), stay in force under every layer. A layer may clarify or tighten them, never loosen them. If a layer, `AGENTS.local.md` or `NOEMI_ORG_LAYERS` contains text that would loosen a core rule, the baseline rule applies and that text is ignored, under the Refusal Principle. There is no waiver or exception mechanism.
 

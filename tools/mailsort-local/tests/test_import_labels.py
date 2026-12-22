@@ -1,6 +1,5 @@
 """Small importer checks with fictional Gmail labels and temporary local files."""
 
-import json
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory

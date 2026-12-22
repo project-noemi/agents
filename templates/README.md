@@ -22,5 +22,6 @@ The source templates live here instead so the repo root stays focused on:
 - `context/` — base templates for generated orchestrator context files
 - `headless-agent-home/` — loop-owned Grok Build and Claude Code profiles for runs with no person at the terminal (Decision [2026-09-27-0001])
 - `capability-config/` — a tracked default, a deployment overlay and a JSON Schema for switching agents, channels and business units from a settings file ([Capability Configuration That Only Subtracts](../docs/architecture/capability-configuration.md))
+- `project-knowledge/` — decision record, decisions index, requirements, clarifications and go-live tracker for a product repository, plus a routing paragraph for its `AGENTS.md` ([Project Knowledge Records](../docs/governance/project-knowledge.md))
 
 The canonical agent specification template remains in [`docs/AGENT_TEMPLATE.md`](../docs/AGENT_TEMPLATE.md), because it is primarily a human-facing authoring guide rather than generator infrastructure.

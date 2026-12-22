@@ -2,7 +2,6 @@
 # The canonical implementation path for Project NoéMI is Node.js.
 # See REQUIREMENTS.md Section 8 and AGENTS.md for details.
 
-import os
 import argparse
 from seo_agent import run_seo_agent
 from thumb_agent import run_thumbnail_agent

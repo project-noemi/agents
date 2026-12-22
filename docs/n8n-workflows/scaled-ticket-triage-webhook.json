@@ -1,0 +1,563 @@
+{
+  "name": "Advanced Webhook",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## 🚀 Advanced Webhook — Scaled Event-Driven Ticket Triage (NoéMI Accelerator 3)\n- **1. Authenticated Batch Handling:** `Webhook` (`POST /webhook/practitioner-advanced`, `headerAuth` with placeholder credential) + `Split Batch` unpacks incoming event bursts (`body.events` array).\n- **2. Data Cleaning & Validation:** `Clean & Normalize Data` trims/normalizes fields (`ticket_id`, `customer_name`, `priority`) and computes `is_valid`; `Validate Data` checks `is_valid === true` and routes incomplete items to `Format Invalid Item` → `Log Invalid Item`.\n- **3. External API & Fixed-Interval Retry:** `External API (Enrich)` calls a placeholder enrichment URL with non-PII parameters (`ticket_id`, `priority`) using n8n's fixed-interval retry (`maxTries: 3`, `waitBetweenTries: 1000` ms — 3 attempts, 1s apart; no exponential backoff) + `continueOnFail` error routing to `Format API Error` → `Send Error Alert`.\n- **4. Multi-Destination Fan-out:** `Clean Data` reads ticket fields from `Clean & Normalize Data`, merges the enrichment response, and dispatches non-PII payloads in parallel to `Dest 1: DB Log` and `Dest 2: Email API` (all external endpoints use `REPLACE_WITH_YOUR_*` placeholders).",
+        "height": 190,
+        "width": 1680,
+        "color": 5
+      },
+      "id": "e1000001-1111-4111-8111-000000000001",
+      "name": "Architecture Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -1136,
+        -60
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "practitioner-advanced",
+        "authentication": "headerAuth",
+        "options": {}
+      },
+      "id": "49ebe9db-7dff-48ce-a11f-8ab0004d9caa",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [
+        -1136,
+        496
+      ],
+      "webhookId": "580a0248-cc3c-4bc7-a595-3592ab9b386b",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_YOUR_HEADER_AUTH_CREDENTIAL_ID",
+          "name": "Webhook Header Auth"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "body.events",
+        "options": {}
+      },
+      "id": "04c624c0-e2a1-423c-919c-2a05f31964e9",
+      "name": "Split Batch",
+      "type": "n8n-nodes-base.itemLists",
+      "typeVersion": 1,
+      "position": [
+        -944,
+        496
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const raw = $input.item.json;\nconst clean = (val) => (typeof val === 'string' ? val.replace(/\\s+/g, ' ').trim() : '');\n\nconst ticket_id = clean(raw.ticket_id).toUpperCase();\nconst customer_name = clean(raw.customer_name || raw.customer);\nconst rawPriority = clean(raw.priority).toLowerCase();\nconst priority = ['high', 'medium', 'low', 'critical'].includes(rawPriority) ? rawPriority : 'normal';\nconst simulate_error = Boolean(raw.simulate_error);\n\nconst missing_fields = [];\nif (!ticket_id) missing_fields.push('ticket_id');\nif (!customer_name) missing_fields.push('customer_name');\n\nreturn {\n  json: {\n    ticket_id,\n    customer_name,\n    priority,\n    simulate_error,\n    is_valid: missing_fields.length === 0,\n    missing_fields,\n    cleaned_at: new Date().toISOString()\n  }\n};"
+      },
+      "id": "b72e1102-3a91-4c22-9100-112233445566",
+      "name": "Clean & Normalize Data",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -752,
+        496
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{$json.is_valid}}",
+              "value2": true
+            }
+          ]
+        }
+      },
+      "id": "177e0b09-e3b5-40af-b1f2-9efb9e4e9621",
+      "name": "Validate Data",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        -560,
+        496
+      ]
+    },
+    {
+      "parameters": {
+        "keepOnlySet": true,
+        "values": {
+          "string": [
+            {
+              "name": "ErrorReason",
+              "value": "=Validation Failed: Missing required fields ({{ ($json.missing_fields || ['ticket_id']).join(', ') }})"
+            },
+            {
+              "name": "Status",
+              "value": "REJECTED_INVALID_PAYLOAD"
+            },
+            {
+              "name": "TicketID",
+              "value": "={{ $json.ticket_id || 'MISSING' }}"
+            },
+            {
+              "name": "Priority",
+              "value": "={{ $json.priority }}"
+            },
+            {
+              "name": "CleanedAt",
+              "value": "={{ $json.cleaned_at }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "47b59ba5-42e9-4899-83e8-51e9cfc6d32c",
+      "name": "Format Invalid Item",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 1,
+      "position": [
+        -352,
+        704
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "REPLACE_WITH_YOUR_DEAD_LETTER_LOG_URL",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "status",
+              "value": "={{$json.Status}}"
+            },
+            {
+              "name": "error_reason",
+              "value": "={{$json.ErrorReason}}"
+            },
+            {
+              "name": "ticket_id",
+              "value": "={{$json.TicketID}}"
+            },
+            {
+              "name": "priority",
+              "value": "={{$json.Priority}}"
+            },
+            {
+              "name": "cleaned_at",
+              "value": "={{$json.CleanedAt}}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 5000
+        }
+      },
+      "id": "f4c1a830-2290-4b27-9d1a-6c8e4b01a111",
+      "name": "Log Invalid Item",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [
+        -144,
+        704
+      ],
+      "continueOnFail": true
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.simulate_error ? 'REPLACE_WITH_YOUR_ENRICHMENT_API_ERROR_TEST_URL' : 'REPLACE_WITH_YOUR_ENRICHMENT_API_URL' }}",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "enrichment_id",
+              "value": "={{$json.ticket_id}}"
+            },
+            {
+              "name": "priority",
+              "value": "={{$json.priority}}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 5000
+        }
+      },
+      "id": "acf95d13-d3e7-4ac3-a283-da272346efc7",
+      "name": "External API (Enrich)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [
+        -352,
+        304
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000,
+      "continueOnFail": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{$json.error}}",
+              "operation": "isEmpty"
+            }
+          ]
+        }
+      },
+      "id": "a592e640-e0f0-4ebe-acd6-287ea3c10425",
+      "name": "Check API Success",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        -144,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "keepOnlySet": true,
+        "values": {
+          "string": [
+            {
+              "name": "TicketID",
+              "value": "={{ $('Clean & Normalize Data').item.json.ticket_id }}"
+            },
+            {
+              "name": "Priority",
+              "value": "={{ $('Clean & Normalize Data').item.json.priority }}"
+            },
+            {
+              "name": "ErrorReason",
+              "value": "External API failed after fixed-interval retries (3 attempts, 1s apart)"
+            },
+            {
+              "name": "RetryPolicy",
+              "value": "Fixed-interval retry (maxTries: 3, waitBetweenTries: 1000ms)"
+            },
+            {
+              "name": "ErrorDetails",
+              "value": "={{ typeof $json.error === 'object' ? JSON.stringify($json.error) : String($json.error || 'External API request failed') }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "8b658440-b22e-4f10-af0f-ed945f2d5f47",
+      "name": "Format API Error",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 1,
+      "position": [
+        64,
+        512
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "REPLACE_WITH_YOUR_ERROR_ALERT_WEBHOOK_URL",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "ticket_id",
+              "value": "={{$json.TicketID}}"
+            },
+            {
+              "name": "priority",
+              "value": "={{$json.Priority}}"
+            },
+            {
+              "name": "error_reason",
+              "value": "={{$json.ErrorReason}}"
+            },
+            {
+              "name": "retry_policy",
+              "value": "={{$json.RetryPolicy}}"
+            },
+            {
+              "name": "error_details",
+              "value": "={{$json.ErrorDetails}}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 5000
+        }
+      },
+      "id": "c7e9b510-8a41-4d38-b24f-9d1a02c5e222",
+      "name": "Send Error Alert",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [
+        288,
+        560
+      ],
+      "continueOnFail": true
+    },
+    {
+      "parameters": {
+        "keepOnlySet": true,
+        "values": {
+          "string": [
+            {
+              "name": "FinalTicketID",
+              "value": "={{ $('Clean & Normalize Data').item.json.ticket_id }}"
+            },
+            {
+              "name": "Priority",
+              "value": "={{ $('Clean & Normalize Data').item.json.priority }}"
+            },
+            {
+              "name": "EnrichmentData",
+              "value": "={{ JSON.stringify($json) }}"
+            },
+            {
+              "name": "Status",
+              "value": "Enriched and Validated"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "996f37f4-0bcc-48f4-b013-8e13c8c2fcd2",
+      "name": "Clean Data",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 1,
+      "position": [
+        64,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "REPLACE_WITH_YOUR_AUDIT_LOG_URL",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "destination",
+              "value": "Database Audit Table"
+            },
+            {
+              "name": "ticket_id",
+              "value": "={{$json.FinalTicketID}}"
+            },
+            {
+              "name": "priority",
+              "value": "={{$json.Priority}}"
+            },
+            {
+              "name": "enrichment_data",
+              "value": "={{$json.EnrichmentData}}"
+            },
+            {
+              "name": "status",
+              "value": "={{$json.Status}}"
+            },
+            {
+              "name": "message",
+              "value": "=Saved to audit log: {{$json.FinalTicketID}} ({{$json.Priority}})"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 5000
+        }
+      },
+      "id": "9b7bbe4b-1ddd-4bfc-a9dd-a71f44d7b4e0",
+      "name": "Dest 1: DB Log",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [
+        288,
+        192
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "REPLACE_WITH_YOUR_NOTIFICATION_API_URL",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "destination",
+              "value": "Email & Team Notification Service"
+            },
+            {
+              "name": "ticket_id",
+              "value": "={{$json.FinalTicketID}}"
+            },
+            {
+              "name": "priority",
+              "value": "={{$json.Priority}}"
+            },
+            {
+              "name": "status",
+              "value": "={{$json.Status}}"
+            },
+            {
+              "name": "message",
+              "value": "=Notification sent for ticket {{$json.FinalTicketID}} (priority: {{$json.Priority}})"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 5000
+        }
+      },
+      "id": "ac45ccee-3947-4d74-806d-d479aac06374",
+      "name": "Dest 2: Email API",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [
+        288,
+        368
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Split Batch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Batch": {
+      "main": [
+        [
+          {
+            "node": "Clean & Normalize Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clean & Normalize Data": {
+      "main": [
+        [
+          {
+            "node": "Validate Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Data": {
+      "main": [
+        [
+          {
+            "node": "External API (Enrich)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Format Invalid Item",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Invalid Item": {
+      "main": [
+        [
+          {
+            "node": "Log Invalid Item",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "External API (Enrich)": {
+      "main": [
+        [
+          {
+            "node": "Check API Success",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check API Success": {
+      "main": [
+        [
+          {
+            "node": "Clean Data",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Format API Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format API Error": {
+      "main": [
+        [
+          {
+            "node": "Send Error Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clean Data": {
+      "main": [
+        [
+          {
+            "node": "Dest 1: DB Log",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Dest 2: Email API",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "ac9eea79-2d73-4d9e-b188-48fb14d5fd00",
+  "meta": {
+    "templateCredsSetupCompleted": false,
+    "instanceId": "REPLACE_WITH_YOUR_INSTANCE_ID"
+  },
+  "id": "scaledTicketTriageWebhookTemplate",
+  "tags": []
+}

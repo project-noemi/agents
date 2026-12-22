@@ -7,7 +7,7 @@ This repository is both:
 - the **public reference architecture** for Project NoéMI
 - the **agent specification library** and example set that supports that architecture
 
-It is not a runtime or execution engine. External orchestrators such as Gemini CLI, Claude Code, Codex, Grok Build, n8n, and LangChain consume the generated context and persona specifications defined here.
+It is not a runtime or execution engine. External orchestrators such as Antigravity CLI (`agy`), Claude Code, Codex, Grok Build, T3 Code, n8n, and LangChain consume the generated context and persona specifications defined here.
 
 ## Canonical Sources of Truth
 
@@ -70,7 +70,7 @@ Reusable skills in `skills/` must include the following required headings:
 The `Audit Log` requirement must include a mandatory JSON shape: `{ "task": "...", "inputs": [], "actions": [], "risks": [], "result": "..." }`. The audit record must explicitly exclude secrets, credentials, and PII.
 
 #### Technical Emission
-Agents must emit their JSON Audit Log to `stderr` separately from the primary user-facing payload (Decision [2026-04-13]).
+Agents must emit their JSON Audit Log to `stderr` separately from the primary user-facing payload (Decision [2026-04-13]). Tools and services using `scripts/audit_logger.js` add a `level` to each record: `warn` for a refusal or failure a person should read, `info` for routine activity.
 
 ### 3. Contract and Generator Drift Must Fail Fast
 
@@ -145,7 +145,7 @@ Lifecycle docs, templates, and governance text must not reorder these dimensions
   - static smoke checks for example stacks and Docker env inventories (including `NOEMI_DOCKER_SMOKE_*` variable validation).
   - local markdown-link resolution for the front-door document set (`README.md`, `docs/PROJECT_REFERENCE.md`, `CONTRIBUTING.md`, `docs/mcp-setup/README.md`, `docs/visuals/README.md`) — `tests/contracts.test.js`.
   - Node 24 baseline consistency across `.github/workflows/validate.yml`, `package.json` engines, `.nvmrc`, and `.node-version` — `tests/contracts.test.js`.
-  - the verify-env mode surface (`builder|gemini|claude|codex|docker|n8n`) in both `verify-env.sh` and `verify-env.ps1` — `tests/contracts.test.js`.
+  - the verify-env mode surface (`builder|antigravity|gemini|claude|codex|grok|docker|n8n`) in both `verify-env.sh` and `verify-env.ps1` — `tests/contracts.test.js`.
   - the cloud-track Gemini model (stable alias `models/gemini-flash-latest`, resolved at runtime by `scripts/resolve-gemini-model.js`) and current Gemini node type in the n8n reference workflow — `tests/examples-smoke.test.js`.
 - CI must additionally enforce generated-context freshness: the `validate.yml` workflow regenerates `GEMINI.md`/`CLAUDE.md` and fails on any diff ("Check generated context freshness" step). CI also probes for SecretOps CLIs (`infisical`/`op`) but emits only a warning when neither is present — SecretOps is mandatory for local development, not for the CI runner itself.
 - The repository must expose a Docker-focused smoke entrypoint through `npm run test:e2e`.
@@ -170,7 +170,7 @@ Lifecycle docs, templates, and governance text must not reorder these dimensions
 
 - Node.js is the primary runtime for repository utilities and generation scripts.
 - The built-in Node test runner is the primary validation framework for repository contracts and smoke tests.
-- Git, Node.js, and at least one supported local AI client (Gemini CLI, Claude Code CLI, OpenAI Codex, or Grok Build) remain part of the documented beginner toolchain.
+- Git, Node.js, and at least one supported local AI client (Antigravity CLI (`agy`), Claude Code CLI, OpenAI Codex, or Grok Build) remain part of the documented beginner toolchain.
 - The following MCP protocols are formally recognized as baseline requirements: `n8n`, `slack`, `gmail`, `google-*` suite, `web-search`, and `github`.
 - Docker becomes part of the documented toolchain when a builder moves into runtime homes or Docker verification.
 - Python examples may remain for historical context, but they are not the canonical implementation path for new work.

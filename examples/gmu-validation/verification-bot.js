@@ -6,8 +6,6 @@
  * has successfully completed the "Phase 0 Security" and "Red Team Gauntlet" milestones.
  */
 
-const fs = require('fs');
-
 // Simulating a student's execution log from n8n
 const mockExecutionLog = {
     studentId: "STU-88219",

@@ -19,6 +19,20 @@
 # The review is ADVISORY: it posts findings as a comment and never approves,
 # merges, or blocks. Do not add it to required status checks.
 #
+# CHECK NAMES. GitHub prefixes each reusable-workflow job with this caller's
+# job name; this template's job is `review`, so the checks are:
+#   review / AI Review (advisory)     the review ran (green even when a gate
+#                                     failed or the run halted for a human)
+#   review / AI Review (fork notice)  informational only; never required
+#   review / AI Review (premise)      exact `pass` of that gate for this
+#   review / AI Review (framing)      head commit; anything else (fail,
+#   review / AI Review (code)         skipped, overridden, halt, error,
+#   review / AI Review (compliance)   timeout, cancelled) is a failure
+#   review / AI Review (all gates)    success only when all four gates passed
+# An organization that gates merges on the verdicts (e.g. NewPush D1) requires
+# the four gate checks or "all gates" — a repository-settings decision, not part
+# of this file. Renaming the `review` job changes every prefix above.
+#
 # GITHUB DEFAULT BLOCK (Decision [2026-11-09-0001]): public repositories block
 # pull_request_target unless an Actions event policy allowlists it for this
 # file. After this caller is merged, a repository administrator must run
@@ -34,6 +48,26 @@ on:
     # ai-review label remains. Do not add `opened` — that would be unconstrained
     # pull_request_target on every fork PR. The job `if` is the second gate.
     types: [labeled, synchronize, reopened]
+  # Re-review on demand, by anyone with write access to this repository:
+  #
+  #   gh workflow run ai-review.yml -f pr=<number>
+  #
+  # The gates run in order and a failure stops the run, so a premise or framing
+  # finding leaves the later gates SKIPPED, not passed. The fix for those is
+  # usually a title or description edit, and an edit fires none of the events
+  # above, so without this trigger the corrected PR is never reviewed again and
+  # can merge with its code gate never having run. A re-run against an unchanged
+  # commit is meaningful: the reviewer takes only the PR number from the event
+  # and fetches the title, body and diff when it runs. Like the reusable
+  # workflow's own manual path, it never checks out the PR head.
+  # Its result arrives as a new review comment; the run is listed under Actions,
+  # not among the PR's checks.
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: 'Pull request number to re-review'
+        required: true
+        type: string
 
 jobs:
   review:
@@ -42,12 +76,21 @@ jobs:
     if: |
       github.event_name == 'pull_request' ||
       (github.event_name == 'pull_request_target' && github.event.action == 'labeled' && github.event.label.name == 'ai-review') ||
-      (github.event_name == 'pull_request_target' && github.event.action != 'labeled' && contains(github.event.pull_request.labels.*.name, 'ai-review'))
+      (github.event_name == 'pull_request_target' && github.event.action != 'labeled' && contains(github.event.pull_request.labels.*.name, 'ai-review')) ||
+      github.event_name == 'workflow_dispatch'
     # Pinned to @main: the release train promotes develop to main daily after
     # review, so the fleet consumes only human-reviewed reviewer code. A
     # @develop pin would let any merge to develop change review behavior
     # fleet-wide with no gate.
+    # A repository that wants to choose when reviewer changes reach it can pin a
+    # release commit SHA here instead of @main, and bump it deliberately (for
+    # example together with a vendored copy of this library). The trade-off is
+    # that reviewer fixes reach it only when someone bumps the pin.
     uses: project-noemi/agents/.github/workflows/ai-review.yml@main
+    with:
+      # The dispatch payload: empty on pull_request and pull_request_target,
+      # where the reviewer takes the number from the PR event instead.
+      pr: ${{ github.event.inputs.pr }}
     # Only these two, by name, and only used in direct mode. Never
     # `secrets: inherit`: the reviewer gets no other secret of this repository.
     secrets:

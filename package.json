@@ -12,6 +12,9 @@
     "audit": "node scripts/audit-repo.js",
     "check:headless": "node scripts/check-headless-hooks.js",
     "generate": "node scripts/generate_all.js",
+    "format": "biome format --write .",
+    "format:check": "biome format .",
+    "lint": "biome lint --error-on-warnings .",
     "test": "node --test --test-concurrency=1 tests/*.test.js",
     "test:contracts": "node --test --test-concurrency=1 tests/contracts.test.js tests/generators.test.js",
     "test:golden": "node --test --test-concurrency=1 tests/golden-fixtures.test.js",
@@ -20,10 +23,11 @@
     "test:sync": "bash scripts/test-sync-upstream.sh",
     "test:update-fixtures": "node scripts/update-golden-fixtures.js",
     "test:skill-utility": "node --test --test-concurrency=1 tests/skill-utility-eval.test.js",
-    "validate": "npm run audit && npm test",
+    "validate": "npm run audit && npm run lint && npm test",
     "validate:full": "npm run validate && npm run test:sync && npm run test:e2e"
   },
   "devDependencies": {
+    "@biomejs/biome": "2.6.9",
     "skills-ref": "^0.1.5"
   }
 }

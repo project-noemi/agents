@@ -17,3 +17,5 @@ This directory contains documentation for agents specialized in knowledge manage
   - [Rotary deployment example](../../../examples/rotary-club-operations/guide.md)
 - **Chrono Organizer**: Converts unstructured to-do lists into balanced, conflict-free daily time blocks with human-in-the-loop approval.
   - Spec: `agents/operations/chrono-organizer.md`
+- **Public Procurement Monitor**: Screens daily TED and EKR notices for NexusCloud Rendszerház Kft., classifies them as `INDULHATO`, `KONZORCIUMMAL`, or `KIZARVA`, scores relevance 1–10, sends a Human-in-the-Loop Telegram alert, and drafts a four-chapter Hungarian bid only after the operator selects a notice.
+  - [Live persona](../../../agents/operations/procurement-monitor.md)

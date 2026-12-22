@@ -10,12 +10,10 @@ on:
       # develop as one unit, so they are governed as mainlines and carry the same
       # gate develop carries. scripts/audit-repo.js (checkBranchModel) fails the
       # audit if an active registration is missing from these filters.
-      - feat/tools-blueprint-compiler
   pull_request:
     branches:
       - develop
       - main
-      - feat/tools-blueprint-compiler
   workflow_dispatch:
 
 concurrency:
@@ -66,6 +64,14 @@ jobs:
 
       - name: Run repository audit
         run: npm run audit
+
+      - name: Lint JavaScript and TypeScript (Biome)
+        run: npm run lint
+
+      - name: Lint Python (ruff)
+        # Python paths are ILLUSTRATIVE/LEGACY; pinned so a ruff release cannot
+        # turn the gate red without a reviewed bump.
+        run: pipx run ruff==0.17.6 check .
 
       - name: Run fast validation suite
         run: npm test

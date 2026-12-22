@@ -31,7 +31,7 @@ def load_model_config(path: Path) -> dict[str, Any]:
             or parsed.username or parsed.password or parsed.query or parsed.fragment
             or parsed.path not in ("", "/")):
         raise ValueError("endpoint must be an HTTP(S) origin without credentials or a path")
-    parsed.port  # Validate any explicit port before making requests.
+    _ = parsed.port  # Validate any explicit port before making requests.
     if not isinstance(settings.get("model"), str) or not settings["model"].strip():
         raise ValueError("model must be a non-empty model name")
     timeout = settings.get("timeout_seconds")

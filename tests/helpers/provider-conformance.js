@@ -134,7 +134,7 @@ function runConformance({ name, makeHarness }) {
   t('getItem: normalized WorkItem; bot author detected; repoKey from the forge', async (h) => {
     const cred = await h.provider.resolveCredential({ role: 'reader', ref: h.ref, env: h.env.reader });
     const human = await h.provider.getItem(h.ref, h.humanItem, cred);
-    for (const key of WORK_ITEM_KEYS) assert.ok(Object.prototype.hasOwnProperty.call(human, key), key);
+    for (const key of WORK_ITEM_KEYS) assert.ok(Object.hasOwn(human, key), key);
     assert.equal(human.provider, h.provider.id);
     assert.equal(human.id, String(h.humanItem));
     assert.equal(human.number, Number(h.humanItem));
@@ -201,7 +201,7 @@ function runConformance({ name, makeHarness }) {
     h.seedFile('src/app.js', 'old\n');
     const read = await h.provider.readFile(h.ref, 'src/app.js', 'develop', cred);
     assert.equal(read.content, 'old\n');
-    assert.ok(Object.prototype.hasOwnProperty.call(read, 'mode'));
+    assert.ok(Object.hasOwn(read, 'mode'));
     assert.deepEqual(await h.provider.readFile(h.ref, 'src/missing.js', 'develop', cred), { missing: true });
     assert.deepEqual(await h.provider.readFile(h.ref, 'src', 'develop', cred), { notFile: true });
     await assert.rejects(() => h.provider.readFile(h.ref, '../etc/passwd', 'develop', cred), (err) => err.status === 400);

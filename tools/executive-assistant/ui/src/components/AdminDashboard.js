@@ -92,7 +92,7 @@ export class AdminDashboard extends HTMLElement {
   }
 
   render() {
-    document.getElementById('queue-count').innerText = `${this.queue.length} Pending`;
+    document.getElementById('queue-count').textContent = `${this.queue.length} Pending`;
 
     const queueHtml = this.queue.length === 0 
       ? `<p style="color: var(--success-base); text-align: center;">Queue is clear. Excellent workflow.</p>`
@@ -124,10 +124,10 @@ export class AdminDashboard extends HTMLElement {
     document.getElementById('ignore-list').innerHTML = this.rules.ignore.map(r => `<li>${r}</li>`).join('');
     
     // Stats and Monitoring Render
-    document.getElementById('stat-processed').innerText = this.stats.totalProcessed;
-    document.getElementById('stat-routed').innerText = this.stats.autoRouted;
-    document.getElementById('stat-sync').innerText = this.stats.lastSync;
-    document.getElementById('uptime-badge').innerText = `Uptime: ${this.stats.uptimeSecs}s`;
+    document.getElementById('stat-processed').textContent = this.stats.totalProcessed;
+    document.getElementById('stat-routed').textContent = this.stats.autoRouted;
+    document.getElementById('stat-sync').textContent = this.stats.lastSync;
+    document.getElementById('uptime-badge').textContent = `Uptime: ${this.stats.uptimeSecs}s`;
     
     document.getElementById('exec-logs').innerHTML = this.logs.map(l => 
       `<div style="margin-bottom:0.5rem; border-left: 2px solid #1a73e8; padding-left: 0.5rem;">

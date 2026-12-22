@@ -1,3 +1,5 @@
+> **Scope.** These rules govern work in this repository and in forks of it, including the [configuration layers](docs/configuration-layers.md) an organisation adds. A repository that includes this library read-only, for example as a git submodule, is governed by its own instructions: see [Consuming the Library as a Reference](docs/CONSUMING_AS_REFERENCE.md).
+
 # 🪪 Machine identity (mandatory)
 
 Every agent (Codex, Claude Code, Gemini, Cursor, or any other) opens pull requests only as the `noemi-agent` machine identity:
@@ -91,7 +93,7 @@ When running on a local host, the system uses human SSO or Desktop App integrati
 
 `CLAUDE.md` and `GEMINI.md` are generated pointers (`@AGENTS.md`, plus generated imports for any configuration layers — see **Configuration layers** below). Load personas, skills, and MCP protocols from disk when the task needs them — do not paste catalogs into those files (Decision [2026-09-22-0001]).
 
-- **Personas:** read `agents/{domain}/` before domain work.
+- **Personas:** read `agents/{domain}/` before domain work. `docs/AGENT_INDEX.md` lists every persona with its role and spec path.
 - **Skills:** read `skills/` when a Workflow cites `**Skill:**`. Published Agent Skills copies live in `skills-dist/<slug>/SKILL.md`.
 - **MCP:** read `mcp-protocols/{name}.md` before first use of that integration. GitHub mutations: read `mcp-protocols/github.md` first (machine-identity PR authorship).
 - **Value lenses / operating profiles:** `value-lenses/`, `operating-profiles/`.

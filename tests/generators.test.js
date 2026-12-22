@@ -10,6 +10,7 @@ const { buildContextFile } = require('../scripts/context_layers');
 const repoRoot = path.join(__dirname, '..');
 const geminiPath = path.join(repoRoot, 'GEMINI.md');
 const claudePath = path.join(repoRoot, 'CLAUDE.md');
+const readmePath = path.join(repoRoot, 'README.md');
 
 function read(filePath) {
     return fs.readFileSync(filePath, 'utf8');
@@ -31,16 +32,19 @@ function runNode(args) {
 test('generate_all is deterministic against committed outputs', () => {
     const beforeGemini = read(geminiPath);
     const beforeClaude = read(claudePath);
+    const beforeReadme = read(readmePath);
 
     runNode(['scripts/generate_all.js']);
 
     assert.equal(read(geminiPath), beforeGemini, 'GEMINI.md changed after regeneration');
     assert.equal(read(claudePath), beforeClaude, 'CLAUDE.md changed after regeneration');
+    assert.equal(read(readmePath), beforeReadme, 'README.md changed after regeneration');
 });
 
 test('config override rewrites context outputs and can be restored', () => {
     const baselineGemini = read(geminiPath);
     const baselineClaude = read(claudePath);
+    const baselineReadme = read(readmePath);
     const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'noemi-config-'));
     const tempConfigPath = path.join(tempDir, 'mcp.config.json');
 
@@ -65,4 +69,5 @@ test('config override rewrites context outputs and can be restored', () => {
 
     assert.equal(read(geminiPath), baselineGemini, 'GEMINI.md was not restored after override test');
     assert.equal(read(claudePath), baselineClaude, 'CLAUDE.md was not restored after override test');
+    assert.equal(read(readmePath), baselineReadme, 'README.md changed under a config override');
 });

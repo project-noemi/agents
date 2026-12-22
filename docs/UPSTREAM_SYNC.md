@@ -4,6 +4,8 @@
 
 \[MyOrganization]/agents is derived from [project-noemi/agents](https://github.com/project-noemi/agents), the Fair Source (FSL-1.1-Apache-2.0) Project NoéMI agent library. This guide describes the process for keeping the your private "fork" in sync with upstream improvements of Project NoéMI while preserving Organization-specific intellectual property.
 
+A repository that only reads the library, without running its own copy, does not need a fork: see [Consuming the Library as a Reference](CONSUMING_AS_REFERENCE.md).
+
 **Source of truth:**
 
 | Remote     | Repository                                      | Purpose                        |

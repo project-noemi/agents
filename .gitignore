@@ -3,7 +3,9 @@ node_modules/
 .mcp.json
 # Infisical project link (workspace ID + local env mapping). Not secret, but
 # org-specific: each clone or fork generates its own with `infisical init`.
+# Newer CLI versions write the same link as `.infisical.yaml`.
 .infisical.json
+.infisical.yaml
 scratchpad
 __pycache__/
 *.pyc

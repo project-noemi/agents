@@ -1,0 +1,120 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://project-noemi.com/schemas/glossary/entry-meta.schema.json",
+  "title": "AI Glossary Entry Metadata",
+  "description": "Metadata schema for glossary/entries/<slug>/meta.json.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "slug",
+    "category",
+    "difficulty",
+    "relatedTerms",
+    "draft",
+    "publishAt",
+    "dailyWordDate",
+    "video"
+  ],
+  "properties": {
+    "slug": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+      "description": "Lowercase kebab-case slug matching the parent entry directory name."
+    },
+    "category": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Primary glossary category."
+    },
+    "difficulty": {
+      "type": "string",
+      "enum": ["beginner", "intermediate", "advanced"],
+      "description": "Audience difficulty tier."
+    },
+    "relatedTerms": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+      },
+      "description": "Slugs of related glossary entries."
+    },
+    "draft": {
+      "type": "boolean",
+      "description": "When true, hides the entry across all locales."
+    },
+    "publishAt": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}(?:T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]+)?(?:Z|[+-][0-9]{2}:[0-9]{2}))?$",
+      "description": "Release date (YYYY-MM-DD) or ISO-8601 date-time with Z or explicit UTC offset."
+    },
+    "dailyWordDate": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+      "description": "Scheduled daily word feature date (YYYY-MM-DD)."
+    },
+    "video": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "character",
+        "status",
+        "aspectRatio",
+        "durationSec",
+        "visualPrompt",
+        "claudiaScene",
+        "assets"
+      ],
+      "properties": {
+        "character": {
+          "type": "string",
+          "const": "claudia"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["planned", "draft", "ready", "published"]
+        },
+        "aspectRatio": {
+          "type": "string",
+          "minLength": 1
+        },
+        "durationSec": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "visualPrompt": {
+          "type": "string"
+        },
+        "claudiaScene": {
+          "type": "string"
+        },
+        "assets": {
+          "type": "object",
+          "additionalProperties": false,
+          "patternProperties": {
+            "^(en|hu|de|fr|es|th)$": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["videoUrl", "thumbnailUrl", "captionsUrl"],
+              "properties": {
+                "videoUrl": {
+                  "type": "string",
+                  "pattern": "^(|https://media\\.project-noemi\\.com/.+)$"
+                },
+                "thumbnailUrl": {
+                  "type": "string",
+                  "pattern": "^(|https://media\\.project-noemi\\.com/.+)$"
+                },
+                "captionsUrl": {
+                  "type": "string",
+                  "pattern": "^(|https://media\\.project-noemi\\.com/.+)$"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

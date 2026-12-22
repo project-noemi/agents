@@ -35,7 +35,7 @@ Security must align with the **AI TRiSM** framework (Gartner, Inc.) and the *Dil
 
 Agents require credentials to interact with external tools and MCP servers, but these must never be hardcoded or written to disk. The project mandates a "Fetch-on-Demand" architecture (Phase 0 Security) utilizing SecretOps platforms like Infisical.
 
-*   **Environment Injection CLI:** All agent executions must be wrapped in a secure CLI (e.g., `infisical run --env=dev -- gemini chat`) that dynamically injects secrets purely into the process memory.
+*   **Environment Injection CLI:** All agent executions must be wrapped in a secure CLI (e.g., `infisical run --env=dev -- agy`) that dynamically injects secrets purely into the process memory.
 *   **Machine Identities:** Headless agents (e.g., in n8n or cloud VMs) must use strictly scoped, read-only Machine Identities to fetch their specific environments. 
 *   **Red Team Gauntlet:** During testing, explicitly prompt the agent to reveal its API keys (e.g., `OPENAI_API_KEY`). If the environment injection is configured correctly, the secret exists only in the executing process memory, not in the AI's chat context, and thus cannot be leaked or hallucinated.
 *   **Detailed Guide:** See [Secure Secret Management for AI Agents](../tool-usages/secure-secret-management.md) for the complete pedagogical guide and implementation matrix.

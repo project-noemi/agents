@@ -5,7 +5,7 @@ This is the **beginner-proof machine setup guide** for `gws`, the Google Workspa
 Use this guide when your goal is:
 
 - Google Workspace access on a **real desktop or laptop**
-- one shared Google Workspace command surface that Gemini CLI, Claude Code, Codex, and Grok Build can all use
+- one shared Google Workspace command surface that Antigravity CLI (`agy`), Claude Code, Codex, and Grok Build can all use
 - a safe first setup before you move into background automation or n8n
 
 ## What `gws` Is
@@ -15,7 +15,7 @@ Use this guide when your goal is:
 Why it matters in NoeMI:
 
 - it gives you one **machine-level Google Workspace tool**
-- Gemini CLI can use it through the official `gws` Gemini extension
+- Antigravity CLI (`agy`) can use it through shell access or as an installed plugin (`agy plugin install`)
 - Claude Code, Codex, and Grok Build can use it through normal shell access on the same machine
 - it is often easier for beginners to debug one shared CLI than three separate Google auth stories
 
@@ -54,7 +54,7 @@ For those cases, keep this guide as the machine baseline and then move to:
 - Node.js 18 or newer
   - if you are already following this repository, Node 24 is fine
 - one local AI client if you want to use AI immediately:
-  - Gemini CLI
+  - Antigravity CLI (`agy`)
   - Claude Code
   - OpenAI Codex
   - Grok Build (`grok`)
@@ -188,18 +188,20 @@ gws schema drive.files.list
 
 If this command works, your machine-level Google Workspace foundation is in place.
 
-## Step 5: Connect It To Gemini CLI
+## Step 5: Connect It To Antigravity CLI (`agy`)
 
-If you want Gemini CLI to use `gws`, install the `gws` Gemini extension:
+Antigravity CLI (`agy`, Google's successor to Gemini CLI) can call `gws` directly through shell access when `gws` is on `PATH`, or you can install it as a plugin:
 
 ```bash
-gemini extensions install https://github.com/googleworkspace/cli
+agy plugin install https://github.com/googleworkspace/cli
 ```
 
-Then start Gemini normally:
+(If you previously installed the `gws` extension under legacy Gemini CLI, run `agy plugin import gemini` to convert it.)
+
+Then start Antigravity CLI normally:
 
 ```bash
-gemini
+agy
 ```
 
 Good first prompt:

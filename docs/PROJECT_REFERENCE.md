@@ -274,7 +274,7 @@ The risk of infinite loops in autonomous multi-agent systems, where agents trigg
 
 ### Cross-Model Review
 
-The practice of having one model family produce work and a **different** model family review it. Two instances of the same model share training data and therefore share blind spots: a misreading made while writing is likely repeated while reviewing. "A second AI checked it" is only a real control if the second AI can fail differently from the first. In NoéMI, a producing host (Claude Code, Gemini CLI, Codex, or Grok Build) writes; **Gemini** reviews. The required GitHub check is **AI Review (advisory)**.
+The practice of having one model family produce work and a **different** model family review it. Two instances of the same model share training data and therefore share blind spots: a misreading made while writing is likely repeated while reviewing. "A second AI checked it" is only a real control if the second AI can fail differently from the first. In NoéMI, a producing host (Claude Code, Antigravity CLI, Codex, or Grok Build) writes; **Gemini** reviews. The required GitHub check is **AI Review (advisory)**.
 
 ### CalVer
 
@@ -707,7 +707,10 @@ The table lists the tools used in the current labs. It is an example, not a requ
 | **NotebookLM** | Document-based knowledge retrieval and RAG-like interactions |
 | **Google Gemini Gems** | Custom AI personas for specific tasks |
 | **xAI Grok Custom Agents** | Hosted persona / Project / Skill equivalent to Gems and Custom GPTs |
-| **xAI Grok Build** | Local CLI / TUI agentic workspace (`grok`) — fourth stack alongside Gemini CLI, Claude Code, and Codex |
+| **Google Antigravity** | Local CLI (`agy`), desktop App, and cloud [Remote Agents](tool-usages/antigravity-remote-agents.md) — Google's successor to Gemini CLI |
+| **Claude Code & Claude Duet** | Local CLI / desktop app (`claude`) plus [Claude Duet](tool-usages/claude-duet.md), Anthropic's always-on cloud assistant |
+| **T3 Code** | Bring-your-own-subscription [multi-provider control plane](tool-usages/t3-code-orchestrator.md) driving Claude Code, Antigravity, Codex, and Grok Build with isolated Git worktrees and scheduled routines |
+| **xAI Grok Build** | Local CLI / TUI agentic workspace (`grok`) — fourth local stack alongside Antigravity CLI, Claude Code, and Codex |
 
 As one example of a vendor, Grok covers both sides of the Gem / GPT job, and a local CLI stack:
 

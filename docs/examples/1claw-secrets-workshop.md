@@ -1,10 +1,10 @@
 # 1Claw: Where Your Agent's Secrets Actually Live
 
-**Project Noemi — Workshop Handout**
-**For Noemi Week 3 — Discernment: Test the Safeguards (companion to the Doorman workshop)**
+**Project NoéMI — Workshop Handout**
+**For NoéMI Week 3 — Discernment: Test the Safeguards (companion to the Doorman workshop)**
 **Audience:** business leaders and practitioners · **Length:** 60 minutes
 
-> The core Noemi point: an agent cannot leak a secret it never had. The cheapest place to stop a leak is before the secret ever reaches the agent.
+> The core NoéMI point: an agent cannot leak a secret it never had. The cheapest place to stop a leak is before the secret ever reaches the agent.
 
 ## 1. Hook — 5 minutes: Find the secret in 60 seconds
 
@@ -54,7 +54,7 @@ Four moves, each one teachable on its own:
 
 **Contrast to teach:** a secrets manager that only stores keys well still fails if the agent pastes the key into its next prompt. Storage is not the whole problem. The path from vault to model is the problem, and that path is what the proxy guards.
 
-**Mapping to what Noemi already has:** the repo's `examples/secure-secret-management/` demo is the natural home for the hands-on version of this pattern. This handout does not replace it — it gives facilitators the story and the exercises around it.
+**Mapping to what NoéMI already has:** the repo's `examples/secure-secret-management/` demo is the natural home for the hands-on version of this pattern. This handout does not replace it — it gives facilitators the story and the exercises around it.
 
 ## 5. Live demo script — 20 minutes
 
@@ -83,7 +83,7 @@ The pair, in one sentence each:
 
 A business that installs only one of them has half a perimeter. The workshop's take-home is the pair, installed together, as the Phase 0 Security Baseline.
 
-## 7. Noemi mapping — take-home
+## 7. NoéMI mapping — take-home
 
 - **Phase 0 Security Baseline:** 1Claw + Doorman as the perimeter — secrets never in context, agent never unwatched.
 - **Week 3 Discernment:** run the log audit (step 4 above) as the red-team exercise. The team that can prove its logs contain no secrets has done the work.

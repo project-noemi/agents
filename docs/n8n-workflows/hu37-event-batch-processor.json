@@ -1,0 +1,333 @@
+{
+  "name": "NoeMI HU3.7 - Skalazott esemenyfeldolgozo",
+  "nodes": [
+    {
+      "id": "hu37-webhook",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        120,
+        340
+      ],
+      "webhookId": "hu37-event-batch-wh-001",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "hu37-event-batch",
+        "responseMode": "onReceived",
+        "options": {}
+      }
+    },
+    {
+      "id": "hu37-split",
+      "name": "Esemenyek szetbontasa",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        360,
+        340
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const items = $input.all();\nconst out = [];\nfor (const item of items) {\n  const body = item.json.body ?? item.json;\n  const batchId = body.batchId || 'batch-unknown';\n  const events = Array.isArray(body.events) ? body.events : [body];\n  for (const ev of events) {\n    out.push({\n      json: {\n        batchId,\n        ...ev\n      }\n    });\n  }\n}\nreturn out;"
+      }
+    },
+    {
+      "id": "hu37-clean-validate",
+      "name": "Adattisztitas es validalas",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        600,
+        340
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const raw = $input.item.json;\nconst id = typeof raw.id === 'string' ? raw.id.trim() : (raw.id != null ? String(raw.id).trim() : '');\nconst sender = typeof raw.sender === 'string' ? raw.sender.trim().toLowerCase() : '';\nconst subject = typeof raw.subject === 'string' ? raw.subject.trim() : '';\nconst category = typeof raw.category === 'string' ? raw.category.trim().toLowerCase() : 'egyeb';\nconst urgent = Boolean(raw.urgent);\nconst postIdNum = Number(raw.postId);\nconst postId = Number.isInteger(postIdNum) && postIdNum > 0 ? postIdNum : null;\n\nconst errors = [];\nif (!id) errors.push('Hianyzo id');\nif (!sender || !sender.includes('@')) errors.push('Hianyzo vagy ervenytelen sender');\nif (!subject) errors.push('Hianyzo subject');\nif (!postId) errors.push('Hianyzo vagy ervenytelen postId');\n\nreturn {\n  json: {\n    batchId: raw.batchId || 'batch-unknown',\n    id,\n    sender,\n    subject,\n    category,\n    urgent,\n    postId,\n    isValid: errors.length === 0,\n    validationErrors: errors,\n    cleanedAt: new Date().toISOString()\n  }\n};"
+      }
+    },
+    {
+      "id": "hu37-if-valid",
+      "name": "Ervenyes esemeny?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        840,
+        340
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-is-valid",
+              "leftValue": "={{ $json.isValid }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "hu37-rejected",
+      "name": "Elutasitott esemeny naplozasa",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1120,
+        520
+      ],
+      "parameters": {
+        "mode": "manual",
+        "duplicateItem": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "r-status",
+              "name": "status",
+              "value": "REJECTED_INVALID_DATA",
+              "type": "string"
+            },
+            {
+              "id": "r-id",
+              "name": "eventId",
+              "value": "={{ $json.id || 'UNKNOWN' }}",
+              "type": "string"
+            },
+            {
+              "id": "r-batch",
+              "name": "batchId",
+              "value": "={{ $json.batchId }}",
+              "type": "string"
+            },
+            {
+              "id": "r-errors",
+              "name": "validationErrors",
+              "value": "={{ $json.validationErrors.join('; ') }}",
+              "type": "string"
+            },
+            {
+              "id": "r-loggedAt",
+              "name": "loggedAt",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "hu37-api-enrich",
+      "name": "Kulso API gazdagitas",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1120,
+        220
+      ],
+      "onError": "continueErrorOutput",
+      "parameters": {
+        "method": "GET",
+        "url": "=https://jsonplaceholder.typicode.com/posts/{{ $json.postId }}",
+        "options": {
+          "timeout": 15000
+        }
+      }
+    },
+    {
+      "id": "hu37-dest-1",
+      "name": "Celallomas 1 - Naplozas",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1440,
+        80
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://jsonplaceholder.typicode.com/posts",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ destination: 'audit_log', batchId: $('Adattisztitas es validalas').item.json.batchId, eventId: $('Adattisztitas es validalas').item.json.id, sender: $('Adattisztitas es validalas').item.json.sender, subject: $('Adattisztitas es validalas').item.json.subject, enrichedTitle: $json.title, status: 'PROCESSED' }) }}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "hu37-dest-2",
+      "name": "Celallomas 2 - Ertesites",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1440,
+        240
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://jsonplaceholder.typicode.com/comments",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ destination: 'notification_channel', batchId: $('Adattisztitas es validalas').item.json.batchId, eventId: $('Adattisztitas es validalas').item.json.id, email: $('Adattisztitas es validalas').item.json.sender, name: $('Adattisztitas es validalas').item.json.subject, body: 'API gazdagitas sikeres: ' + ($json.title || 'n/a') }) }}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "hu37-error-branch",
+      "name": "Hibaag - Riasztas es naplozas",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1440,
+        400
+      ],
+      "parameters": {
+        "mode": "manual",
+        "duplicateItem": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "e-status",
+              "name": "status",
+              "value": "API_ERROR_HANDLED",
+              "type": "string"
+            },
+            {
+              "id": "e-level",
+              "name": "alertLevel",
+              "value": "WARNING",
+              "type": "string"
+            },
+            {
+              "id": "e-eventId",
+              "name": "eventId",
+              "value": "={{ $json.id || $('Adattisztitas es validalas').item.json.id }}",
+              "type": "string"
+            },
+            {
+              "id": "e-postId",
+              "name": "postId",
+              "value": "={{ $json.postId || $('Adattisztitas es validalas').item.json.postId }}",
+              "type": "string"
+            },
+            {
+              "id": "e-msg",
+              "name": "errorDetails",
+              "value": "={{ $json.error?.message || 'Kulso API hivas sikertelen (pl. 404)' }}",
+              "type": "string"
+            },
+            {
+              "id": "e-at",
+              "name": "handledAt",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Esemenyek szetbontasa",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Esemenyek szetbontasa": {
+      "main": [
+        [
+          {
+            "node": "Adattisztitas es validalas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Adattisztitas es validalas": {
+      "main": [
+        [
+          {
+            "node": "Ervenyes esemeny?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ervenyes esemeny?": {
+      "main": [
+        [
+          {
+            "node": "Kulso API gazdagitas",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Elutasitott esemeny naplozasa",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Kulso API gazdagitas": {
+      "main": [
+        [
+          {
+            "node": "Celallomas 1 - Naplozas",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Celallomas 2 - Ertesites",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Hibaag - Riasztas es naplozas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

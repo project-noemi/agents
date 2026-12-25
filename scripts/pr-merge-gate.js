@@ -358,11 +358,22 @@ async function collectState(repo, prNumber, remediationAttempted) {
 }
 
 async function retriggerReview(repo, prNumber) {
-  // AGENT_GH_TOKEN has no Actions:write, so workflow_dispatch is unavailable.
-  // Close + reopen re-fires the `pull_request` [reopened] trigger the reviewer
-  // subscribes to. Safe here: auto-merge is not yet armed at this point.
+  // Prefer requesting review via the `ai-review` label (Decision [2026-12-25-0001]):
+  // works in on-demand mode without closing/reopening the PR, and does not
+  // need Actions:write. Fall back to close + reopen if the token cannot apply
+  // labels (e.g. a legacy auto-mode repo without Issues:write).
+  try {
+    await api(`/repos/${repo}/issues/${prNumber}/labels`, {
+      method: 'POST',
+      body: JSON.stringify({ labels: ['ai-review'] }),
+    });
+    return 'label';
+  } catch (err) {
+    if (err && err.status !== 403 && err.status !== 404 && err.status !== 422) throw err;
+  }
   await api(`/repos/${repo}/pulls/${prNumber}`, { method: 'PATCH', body: JSON.stringify({ state: 'closed' }) });
   await api(`/repos/${repo}/pulls/${prNumber}`, { method: 'PATCH', body: JSON.stringify({ state: 'open' }) });
+  return 'reopen';
 }
 
 async function graphql(query, variables, label) {

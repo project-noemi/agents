@@ -243,6 +243,10 @@ All reference tooling and Docker images use **Node.js 24** as the technical base
 → [docs/examples/build-your-coding-loop.md](docs/examples/build-your-coding-loop.md)
 (Issue → plan → PR on your private `{company}-agents` copy)
 
+**Advanced Agent Framework / Multi-Provider Control Plane (T3 Code)**
+→ [docs/tool-usages/t3-code-getting-started.md](docs/tool-usages/t3-code-getting-started.md)
+(Step-by-step setup for T3 Code, multi-provider harnesses, optional local models via Pi, worktrees, cross-model review, and linked hosts)
+
 **Volunteer club officers / Explorers and Builders**
 → [Club operations (Rotary example)](examples/rotary-club-operations/)
 (A generic club-operations persona plus a Rotary District 1911 deployment; minutes, calendar, and speaker-brief exercises)

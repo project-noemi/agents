@@ -152,9 +152,13 @@ test('workflow, caller, release, and governance wire on-demand trigger cleanly a
     // Caller forwards optional trigger-mode without adding permissions or events.
     assert.match(caller, /trigger-mode: \$\{\{ vars\.AI_REVIEW_TRIGGER \|\| 'on-demand' \}\}/);
 
-    // Release promotion explicitly requests AI review in on-demand mode.
+    // Release promotion explicitly requests AI review in on-demand mode, and
+    // its CI-green gate ignores on-demand "Waiting for AI review" check-runs
+    // (STEP 3 enforces the dedicated fail-closed AI review stage gate).
     assert.match(release, /AI_REVIEW_TRIGGER: \$\{\{ vars\.AI_REVIEW_TRIGGER \|\| 'on-demand' \}\}/);
     assert.match(release, /gh pr edit "\$PR_NUM" --repo "\$GITHUB_REPOSITORY" --add-label ai-review/);
+    assert.match(release, /check-runs\?filter=latest&per_page=100/);
+    assert.match(release, /AI Review \\\\\(/);
 
     // Governance documents Decision [2026-12-25-0001], waiting state, and fleet propagation.
     assert.match(gov, /Decision \[2026-12-25-0001\]/);

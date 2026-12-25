@@ -312,10 +312,15 @@ jobs:
           STATE=$(gh api "repos/${GITHUB_REPOSITORY}/commits/${SHA}/status" --jq '.state')
           echo "Combined status state: ${STATE}"
 
-          # (b) Check-runs (GitHub Actions et al.). Any non-success/neutral/
-          #     skipped conclusion on a COMPLETED run counts as not-green.
-          BAD=$(gh api "repos/${GITHUB_REPOSITORY}/commits/${SHA}/check-runs" \
-            --jq '[.check_runs[] | select(.status=="completed") | select(.conclusion|IN("success","neutral","skipped")|not)] | length')
+          # (b) Check-runs (GitHub Actions et al.). Evaluate the LATEST completed
+          #     run per check name so an earlier failed run that later passed
+          #     does not permanently poison the commit. Exclude `AI Review (...)`
+          #     checks here: under on-demand AI review (Decision [2026-12-25-0001]),
+          #     opening a promotion PR emits initial fail-closed "Waiting for AI
+          #     review" checks on develop's head commit; STEP 3 enforces the
+          #     dedicated fail-closed AI review stage gate before any auto-merge.
+          BAD=$(gh api "repos/${GITHUB_REPOSITORY}/commits/${SHA}/check-runs?filter=latest&per_page=100" \
+            --jq '[.check_runs[] | select(.status=="completed") | select(.name | test("^(.+ / )?AI Review \\(") | not)] | group_by(.name) | map(max_by(.id)) | map(select(.conclusion|IN("success","neutral","skipped")|not)) | length')
           echo "Non-green completed check-runs: ${BAD}"
 
           # 'pending' combined status with no check-runs happens when no legacy

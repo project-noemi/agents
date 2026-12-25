@@ -16,6 +16,16 @@
 # direct Vertex, which needs GCP_WIF_PROVIDER, GCP_SERVICE_ACCOUNT,
 # GOOGLE_CLOUD_PROJECT. AI_REVIEW_ROUTE (auto | gateway | vertex) forces one.
 #
+# TRIGGER MODE (Decision [2026-12-25-0001]):
+#   AI_REVIEW_TRIGGER (org or repo Actions variable):
+#     on-demand (default) — normal pushes put the PR in fail-closed "Waiting
+#                           for AI review" with zero LLM calls; add the
+#                           `ai-review` label (one-shot, auto-removed after
+#                           the run) or run `workflow_dispatch` when ready.
+#     auto                — legacy automatic review on every in-repo push.
+#   Existing callers pinned to `@main` inherit `on-demand` automatically with
+#   no edits to this file; set `AI_REVIEW_TRIGGER=auto` to keep auto-on-push.
+#
 # The review is ADVISORY: it posts findings as a comment and never approves,
 # merges, or blocks. Do not add it to required status checks.
 #
@@ -91,6 +101,9 @@ jobs:
       # The dispatch payload: empty on pull_request and pull_request_target,
       # where the reviewer takes the number from the PR event instead.
       pr: ${{ github.event.inputs.pr }}
+      # Optional: 'on-demand' (default) or 'auto'. Unset callers also inherit
+      # vars.AI_REVIEW_TRIGGER || 'on-demand' inside the reusable workflow.
+      trigger-mode: ${{ vars.AI_REVIEW_TRIGGER || 'on-demand' }}
     # Only these two, by name, and only used in direct mode. Never
     # `secrets: inherit`: the reviewer gets no other secret of this repository.
     secrets:

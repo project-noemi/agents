@@ -37,7 +37,7 @@ So the setup below does three things:
 | `noemi-reviewer` | GitHub account the reviewing AI uses. **Cannot** push code |
 | Google Cloud access via ADC | Lets the reviewing AI run. **No API key** — org policy disallows them |
 | Infisical secrets | Where those credentials live. Never in files, never in chat |
-| A GitHub workflow | Runs the review automatically on each pull request |
+| A GitHub workflow | Holds PRs in "Waiting for AI review" until requested via the `ai-review` label or `workflow_dispatch` (or runs on every push when `AI_REVIEW_TRIGGER=auto`) |
 
 ## Before you start
 

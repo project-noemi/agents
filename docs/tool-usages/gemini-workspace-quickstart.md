@@ -1,6 +1,8 @@
-# Gemini CLI + Google Workspace Quickstart
+# Antigravity CLI (`agy`) + Google Workspace Quickstart
 
-This is the supported path for a human using Gemini CLI directly with Google Workspace.
+> **Transition note:** Google transitioned Gemini CLI to **Antigravity CLI (`agy`)** in May 2026 and retired Gemini CLI for AI Pro/Ultra and free accounts in June 2026. This filename is kept for link stability; use `agy` for all new setups and `agy plugin import gemini` if you are migrating an older Gemini CLI extension.
+
+This is the supported path for a human using Antigravity CLI (`agy`) directly with Google Workspace.
 
 Use this guide when you want ad-hoc, interactive work such as:
 
@@ -9,11 +11,11 @@ Use this guide when you want ad-hoc, interactive work such as:
 - checking Gmail or Calendar manually
 - drafting content before handing it to another system
 
-This path uses the official Google Workspace extension for Gemini CLI. It does **not** use the generic `GOOGLE_CLIENT_ID` / `GOOGLE_REFRESH_TOKEN` environment-variable pattern described in the generic MCP setup guide, and it does **not** configure n8n credentials.
+This path uses Antigravity plugins or the shared local `gws` CLI. It does **not** use the generic `GOOGLE_CLIENT_ID` / `GOOGLE_REFRESH_TOKEN` environment-variable pattern described in the generic MCP setup guide, and it does **not** configure n8n credentials.
 
-If you specifically want the newer **shared-machine** `gws` CLI path that can also be used by Claude Code, Codex, and Grok Build on the same workstation, start with [`../mcp-setup/gws-cli-machine-setup.md`](../mcp-setup/gws-cli-machine-setup.md) first.
+If you want the **shared-machine** `gws` CLI path that Antigravity, Claude Code, Codex, and Grok Build can all use on the same workstation, start with [`../mcp-setup/gws-cli-machine-setup.md`](../mcp-setup/gws-cli-machine-setup.md) first.
 
-For the broader comparison between Gemini CLI, Antigravity, Claude Code, Codex, and Grok Build as local agentic workspaces, start with [`agentic-local-workspaces.md`](agentic-local-workspaces.md) and [`google-local-workspace.md`](google-local-workspace.md).
+For the broader comparison between Antigravity, Claude Code, Codex, and Grok Build as local agentic workspaces, start with [`agentic-local-workspaces.md`](agentic-local-workspaces.md) and [`google-local-workspace.md`](google-local-workspace.md).
 
 If you want repeatable event-driven automation, use [`../examples/n8n-google-workspace-quickstart.md`](../examples/n8n-google-workspace-quickstart.md) instead.
 
@@ -33,28 +35,44 @@ If you want repeatable event-driven automation, use [`../examples/n8n-google-wor
 
 ## Prerequisites
 
-- Gemini CLI installed
-- a Google account or Google Workspace account
-- a local browser for sign-in, or a headless environment where you can complete the extension's headless login flow
+- Antigravity CLI (`agy`) installed:
+  - macOS / Linux / ChromeOS Linux: `curl -fsSL https://antigravity.google/cli/install.sh | bash`
+  - Windows PowerShell: `irm https://antigravity.google/cli/install.ps1 | iex`
+- a personal Google Account or a Google Workspace account
+- a local browser for sign-in, or `agy login --no-browser` for headless/SSH environments
 - this repository checked out locally
 
-## Step 1: Install the Google Workspace Extension
+## Step 1: Connect Google Workspace
+
+Choose **one** of these local options:
+
+- **Option A (recommended for multi-tool workstations):** install and authenticate `gws` from [`../mcp-setup/gws-cli-machine-setup.md`](../mcp-setup/gws-cli-machine-setup.md), or install it as an Antigravity plugin:
+  ```bash
+  agy plugin install https://github.com/googleworkspace/cli
+  ```
+- **Option B (direct Workspace plugin or migrating from Gemini CLI):** install the Workspace plugin or convert an existing Gemini CLI extension:
+  ```bash
+  agy plugin install https://github.com/gemini-cli-extensions/workspace
+  # or, if you already had Gemini CLI extensions installed locally:
+  agy plugin import gemini
+  ```
+
+> **Note for Google Workspace work accounts:** On cloud [Antigravity Remote Agents](antigravity-remote-agents.md), OAuth Marketplace plugins (Gmail, Drive, Docs, Sheets, Slides, Calendar) are available on personal Google Accounts only. Use local `agy` + `gws` (or an approved Workspace MCP server) for work accounts.
+
+## Step 2: Sign In To Antigravity
+
+For most local setups, authenticate `agy` with your Google or Workspace account:
 
 ```bash
-gemini extensions install https://github.com/gemini-cli-extensions/workspace
+agy login
+agy login --status
 ```
 
-This installs the official Workspace extension, which gives Gemini CLI access to Google Docs, Drive, Calendar, Gmail, and related Workspace surfaces.
-
-## Step 2: Authenticate the Extension
-
-For most local setups, start Gemini CLI and complete the normal Google sign-in flow:
+For SSH, WSL, or another environment without a local browser:
 
 ```bash
-gemini
+agy login --no-browser
 ```
-
-For SSH, WSL, Cloud Shell, or another environment without a browser, use the extension's headless login flow as documented by the extension repository.
 
 ## Step 3: Activate Only the Google Protocols You Actually Need
 
@@ -90,17 +108,17 @@ node scripts/generate_all.js
 npm run validate
 ```
 
-This keeps `GEMINI.md` aligned with the Google surfaces you actually intend to use.
+This keeps `GEMINI.md` and `CLAUDE.md` aligned with the repository rules and configuration layers.
 
-## Step 5: Start Gemini with the Right Security Wrapper
+## Step 5: Start Antigravity CLI with the Right Security Wrapper
 
-If your session also needs non-Google secrets, run Gemini under `infisical run` or `op run` as usual:
+If your session also needs non-Google secrets, run `agy` under `infisical run` or `op run` as usual:
 
 ```bash
-infisical run --env=dev -- gemini
+infisical run --env=dev -- agy
 ```
 
-If the task only needs the Workspace extension and no additional secrets, a normal `gemini` launch is enough.
+If the task only needs your signed-in Workspace plugin or local `gws` setup and no additional secrets, a normal `agy` launch is enough.
 
 ## First Tasks to Prove the Setup
 
@@ -114,22 +132,23 @@ Only after that should you move into mutating actions such as drafting emails or
 
 ## Common Mistakes
 
-- setting `GOOGLE_CLIENT_ID` and expecting Gemini CLI to automatically use it
-- assuming n8n Google credentials configure Gemini CLI
+- setting `GOOGLE_CLIENT_ID` and expecting `agy` plugins or `gws` to automatically use it
+- assuming n8n Google credentials configure Antigravity CLI
 - enabling every Google protocol in `mcp.config.json` instead of the minimum needed set
 - using this path for unattended background automation
 
 ## Security Notes
 
-The Workspace extension can read and modify Workspace data. Do not aim it at untrusted documents, emails, or shared content without human review. Treat Workspace data as a potential indirect prompt-injection surface.
+Workspace plugins and `gws` can read and modify Workspace data. Do not aim them at untrusted documents, emails, or shared content without human review. Treat Workspace data as a potential indirect prompt-injection surface.
 
 ## Related Guides
 
 - [`gemini-mcp-setup.md`](gemini-mcp-setup.md) for modular context generation
 - [`agentic-local-workspaces.md`](agentic-local-workspaces.md) for the builder-facing local workspace model
-- [`google-local-workspace.md`](google-local-workspace.md) for Gemini CLI plus Antigravity positioning
+- [`google-local-workspace.md`](google-local-workspace.md) for Antigravity CLI plus Antigravity App positioning
+- [`antigravity-remote-agents.md`](antigravity-remote-agents.md) for cloud Remote Agents, Automations, and Workspace eligibility
 - [`../mcp-setup/google-workspace.md`](../mcp-setup/google-workspace.md) for generic Google MCP server auth patterns
 - [`../mcp-setup/gws-cli-machine-setup.md`](../mcp-setup/gws-cli-machine-setup.md) for the shared-machine `gws` setup
-- [`../mcp-setup/google-workspace-agentic-clients.md`](../mcp-setup/google-workspace-agentic-clients.md) for Google Workspace across Gemini, Antigravity, Codex, and Claude Code
+- [`../mcp-setup/google-workspace-agentic-clients.md`](../mcp-setup/google-workspace-agentic-clients.md) for Google Workspace across Antigravity, Codex, Claude Code, and Grok Build
 - [`../examples/n8n-google-workspace-quickstart.md`](../examples/n8n-google-workspace-quickstart.md) for repeatable automation
 - [`../mcp-setup/google-n8n-credential-matrix.md`](../mcp-setup/google-n8n-credential-matrix.md) for Google vs n8n credential troubleshooting

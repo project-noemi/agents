@@ -29,12 +29,14 @@ mindmap
       Agentic Clients
       n8n Workflows
     Platforms
-      Gemini CLI
-      Antigravity
+      Antigravity CLI & App
+      Antigravity Remote Agents
       Claude Code
+      Claude Duet
       Codex
       Grok Build
       Grok Custom Agents
+      T3 Code
       Google Workspace
       Microsoft 365
     Governance

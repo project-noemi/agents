@@ -182,6 +182,8 @@ const CARVE_OUT = [
   'agents/engineering/pr-reviewer.md',
   // Decides whether an automatic merge path may merge on the AI review result.
   'scripts/ai-review-stage-gate.js',
+  // Decides when AI review runs vs holds a PR in "Waiting for AI review".
+  'scripts/ai-review-trigger.js',
 ];
 
 const GATES = [

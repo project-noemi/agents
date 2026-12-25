@@ -26,6 +26,25 @@
 # caller job's prefix, e.g. "review / AI Review (premise)". The decision logic
 # is scripts/review-gate-checks.js (unit-tested), not this YAML.
 #
+# TRIGGER POLICY (Decision [2026-12-25-0001]):
+#   AI_REVIEW_TRIGGER (Actions variable or workflow_call input `trigger-mode`):
+#     - `on-demand` (DEFAULT): normal `pull_request` pushes (`opened`,
+#       `synchronize`, `reopened`) do NOT call the model. Instead, `advisory`
+#       immediately marks the PR as "Waiting for AI review" (fail-closed —
+#       never `skipped`, so branch protection stays blocked just like waiting
+#       for a human review) at zero model cost. Review runs only when requested
+#       explicitly by adding the `ai-review` label (human or automation) or via
+#       `workflow_dispatch`, and the `ai-review` label is removed after the run
+#       so subsequent WIP fixup commits do not auto-burn credits.
+#     - `auto`: legacy behavior (automatic review on every in-repo push; fork
+#       PRs re-run while the `ai-review` trust-signal label remains). Any repo
+#       or private fork can opt back in via org/repo variable
+#       `AI_REVIEW_TRIGGER=auto` without editing workflow YAML.
+#
+#   Fleet / fork propagation: existing callers pinned to `@main` inherit
+#   `on-demand` automatically with zero edits because their `on:` events
+#   (`pull_request`, `pull_request_target`, `workflow_dispatch`) already match.
+#
 # FORK PR HANDLING: This workflow triggers on `pull_request`,
 # `pull_request_target` (labeled, synchronize, reopened), and `workflow_dispatch`.
 # Fork PRs receive special handling due to GitHub's security model:
@@ -130,6 +149,11 @@ on:
         # main, not develop: reviewer scripts ride the release train like the
         # workflow itself, so the fleet runs only human-reviewed reviewer code.
         default: main
+      trigger-mode:
+        description: "Trigger mode override: 'on-demand' (default) or 'auto'"
+        required: false
+        type: string
+        default: ''
     # Direct mode only (no Infisical). Optional: vault mode ignores them.
     secrets:
       AI_GW_API_TOKEN:
@@ -187,36 +211,95 @@ jobs:
         run: |
           echo "::warning title=AI review unavailable (fork PR)::Missing Actions variables: ${{ steps.config.outputs.missing }}. GitHub withholds secrets/variables from pull_request on fork PRs. Maintainers: add the 'ai-review' label once to run the required 'AI Review (advisory)' check; later pushes re-run it while the label remains. Fallback: workflow_dispatch. See docs/AI_REVIEW_GOVERNANCE.md § Fork Pull Requests."
 
-      # If config IS available (in-repo branch), this job succeeds and lets
-      # the "AI Review (advisory)" job run the actual review.
+      # If config IS available (in-repo branch), report either waiting state
+      # (on-demand default) or that advisory will run (auto mode). Never fails.
       - name: Config available
         if: steps.config.outputs.configured == 'true'
+        env:
+          TRIGGER_MODE: ${{ inputs.trigger-mode || vars.AI_REVIEW_TRIGGER || 'on-demand' }}
         run: |
-          echo "::notice title=Config available::In-repo branch with config; the 'AI Review (advisory)' job will run the full review."
+          if [[ "${TRIGGER_MODE}" == "auto" ]]; then
+            echo "::notice title=Config available::In-repo branch with config (AI_REVIEW_TRIGGER=auto); the 'AI Review (advisory)' job will run the full review."
+          else
+            echo "::notice title=Waiting for AI review::AI review is on-demand (AI_REVIEW_TRIGGER=on-demand). No model call ran for this push. Add the 'ai-review' label or run 'gh workflow run ai-review.yml -f pr=${{ github.event.pull_request.number }}' when ready to merge."
+            {
+              echo "### Waiting for AI review"
+              echo ""
+              echo "No AI review ran for this push (\`AI_REVIEW_TRIGGER=on-demand\`)."
+              echo ""
+              echo "To request AI review when ready to merge:"
+              echo "- Add the **\`ai-review\`** label to PR #${{ github.event.pull_request.number }}, or"
+              echo "- Run \`gh workflow run ai-review.yml -f pr=${{ github.event.pull_request.number }}\`"
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
 
-  # Privileged advisory: runs on in-repo pull_request (with config),
-  # pull_request_target when the ai-review label is added or already present,
-  # and workflow_dispatch. This is the job that MUST be required on `develop`.
+  # Privileged advisory:
+  #   - `on-demand` (default, Decision [2026-12-25-0001]):
+  #       * On `pull_request` pushes: runs a ~2s zero-LLM waiting check and
+  #         exits non-zero ("Waiting for AI review", fail-closed, never skipped)
+  #         so branch protection stays blocked without burning credits.
+  #       * On `pull_request_target` (`labeled` with `ai-review`) or
+  #         `workflow_dispatch`: runs the full three-gate review and consumes
+  #         (removes) the `ai-review` label afterward.
+  #   - `auto` (legacy opt-in via `AI_REVIEW_TRIGGER=auto`):
+  #       * Runs on in-repo `pull_request`, `pull_request_target` with
+  #         `ai-review` (`labeled`, `synchronize`, `reopened`), and
+  #         `workflow_dispatch`; keeps `ai-review` on fork PRs.
+  # This is the job that MUST be required on `develop`.
   advisory:
     name: AI Review (advisory)
     runs-on: ubuntu-latest
     outputs:
       # One line of JSON from scripts/review-gate-checks.js: per gate {ok, message}.
       gate_checks: ${{ steps.gatecheck.outputs.checks }}
-    # Run when:
-    # 1. pull_request AND config available (in-repo branch), OR
-    # 2. pull_request_target labeled with ai-review, OR
-    # 3. pull_request_target synchronize/reopened AND ai-review already on the PR, OR
-    # 4. workflow_dispatch, OR
-    # 5. workflow_call
-    # The fork-notice job handles the unprivileged pull_request path.
     if: |
-      (github.event_name == 'pull_request' && (vars.INFISICAL_PROJECT_ID != '' || github.event.pull_request.head.repo.full_name == github.repository)) ||
+      (github.event_name == 'pull_request' && ((inputs.trigger-mode || vars.AI_REVIEW_TRIGGER || 'on-demand') != 'auto' || vars.INFISICAL_PROJECT_ID != '' || github.event.pull_request.head.repo.full_name == github.repository)) ||
       (github.event_name == 'pull_request_target' && github.event.action == 'labeled' && github.event.label.name == 'ai-review') ||
-      (github.event_name == 'pull_request_target' && github.event.action != 'labeled' && contains(github.event.pull_request.labels.*.name, 'ai-review')) ||
+      (github.event_name == 'pull_request_target' && github.event.action != 'labeled' && (inputs.trigger-mode || vars.AI_REVIEW_TRIGGER || 'on-demand') == 'auto' && contains(github.event.pull_request.labels.*.name, 'ai-review')) ||
       github.event_name == 'workflow_dispatch' ||
       github.event_name == 'workflow_call'
     steps:
+      # Decide before checkout/auth/LLM whether this event is an explicit
+      # review request or a normal push waiting for AI review (Decision
+      # [2026-12-25-0001]; unit-tested in scripts/ai-review-trigger.js).
+      - name: Resolve trigger state
+        id: trigger
+        env:
+          RAW_MODE: ${{ inputs.trigger-mode || vars.AI_REVIEW_TRIGGER || 'on-demand' }}
+          EVENT_NAME: ${{ github.event_name }}
+          PR_NUMBER: ${{ github.event.pull_request.number || inputs.pr }}
+        run: |
+          mode=$(printf '%s' "${RAW_MODE}" | tr '[:upper:]' '[:lower:]' | xargs)
+          [[ -n "$mode" ]] || mode="on-demand"
+          if [[ "$mode" != "on-demand" && "$mode" != "auto" ]]; then
+            echo "::error title=Invalid AI_REVIEW_TRIGGER::Expected 'on-demand' or 'auto', got '${RAW_MODE}'."
+            echo "mode=${mode}" >> "$GITHUB_OUTPUT"
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "waiting=false" >> "$GITHUB_OUTPUT"
+            exit 1
+          fi
+          echo "mode=${mode}" >> "$GITHUB_OUTPUT"
+          if [[ "$mode" == "on-demand" && "$EVENT_NAME" == "pull_request" ]]; then
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "waiting=true" >> "$GITHUB_OUTPUT"
+            echo "::notice title=Waiting for AI review::AI review is on-demand (AI_REVIEW_TRIGGER=on-demand). No LLM review ran for this push. Add the 'ai-review' label or run 'gh workflow run ai-review.yml -f pr=${PR_NUMBER}' when ready to merge."
+            {
+              echo "### Waiting for AI review"
+              echo ""
+              echo "This pull request is waiting for an explicit AI review request (\`AI_REVIEW_TRIGGER=on-demand\`). No review ran and no model credits were spent."
+              echo ""
+              echo "**Request AI review when ready to merge:**"
+              echo "- Add the **\`ai-review\`** label to PR #${PR_NUMBER} (manual or automation), **or**"
+              echo "- Run \`gh workflow run ai-review.yml -f pr=${PR_NUMBER}\`"
+              echo ""
+              echo "_Repositories that want automatic review on every push can set Actions variable \`AI_REVIEW_TRIGGER=auto\`._"
+            } >> "$GITHUB_STEP_SUMMARY"
+            # Fail closed so required checks block merge until review is requested.
+            exit 1
+          fi
+          echo "run=true" >> "$GITHUB_OUTPUT"
+          echo "waiting=false" >> "$GITHUB_OUTPUT"
+
       # Resolve PR number from event or input
       - name: Resolve PR number and trigger context
         id: pr
@@ -502,7 +585,14 @@ jobs:
           PR_NUMBER: ${{ steps.pr.outputs.number }}
           EVENT_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           REVIEW_OUTCOME: ${{ steps.review.outcome }}
+          TRIGGER_WAITING: ${{ steps.trigger.outputs.waiting }}
         run: |
+          if [[ "${TRIGGER_WAITING}" == "true" ]]; then
+            msg="waiting for AI review — add the 'ai-review' label or run workflow_dispatch"
+            checks=$(jq -cn --arg m "$msg" '{premise:{ok:false,message:$m},framing:{ok:false,message:$m},code:{ok:false,message:$m},compliance:{ok:false,message:$m},all:{ok:false,message:$m}}')
+            echo "checks=${checks}" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           expected="$EVENT_HEAD_SHA"
           if [[ -z "$expected" && -n "$PR_NUMBER" ]]; then
             expected=$(gh api "repos/${REPO}/pulls/${PR_NUMBER}" --jq .head.sha 2>/dev/null || true)
@@ -562,7 +652,27 @@ jobs:
           else
             echo "::notice title=No approvals to dismiss::No existing approvals found on this PR."
           fi
-          echo "::notice title=ai-review label kept::The label stays so the next push re-runs advisory without another maintainer click."
+          if [[ "${{ steps.trigger.outputs.mode }}" == "auto" ]]; then
+            echo "::notice title=ai-review label kept::The label stays (AI_REVIEW_TRIGGER=auto) so the next push re-runs advisory without another maintainer click."
+          fi
+
+      # In on-demand mode (Decision [2026-12-25-0001]), the `ai-review` label
+      # is a one-shot review request: remove it after the run so subsequent WIP
+      # fixup commits return to "Waiting for AI review" instead of burning
+      # credits on every push. Never runs in `auto` mode (keeps legacy fork
+      # trust-signal behavior).
+      - name: Consume ai-review request label
+        if: always() && steps.trigger.outputs.run == 'true' && steps.trigger.outputs.mode == 'on-demand' && steps.pr.outputs.number != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ steps.pr.outputs.number }}
+        run: |
+          if gh api --method DELETE "repos/${REPO}/issues/${PR_NUMBER}/labels/ai-review" >/dev/null 2>&1; then
+            echo "::notice title=ai-review label consumed::Removed 'ai-review' label after on-demand review. Re-add it when ready for another review."
+          else
+            echo "::notice title=ai-review label::Label was already absent or could not be removed (non-fatal)."
+          fi
 
   # One check per gate. Success only on an exact `pass` for this run's head
   # commit (see PER-GATE CHECKS above). No token permissions: the decision was

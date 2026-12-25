@@ -847,7 +847,13 @@ test('workflow: privileged fork review re-runs while ai-review remains, without 
         yml,
         /contains\(github\.event\.pull_request\.labels\.\*\.name, 'ai-review'\)/,
     );
-    assert.doesNotMatch(yml, /labels\/ai-review/, 'must not delete the trust-signal label');
+    // Decision [2026-12-25-0001]: one-shot label removal is strictly gated to on-demand mode;
+    // auto mode keeps the trust-signal label intact.
+    assert.match(
+        yml,
+        /steps\.trigger\.outputs\.mode == 'on-demand'[\s\S]*?labels\/ai-review/,
+        'label consumption must only run in on-demand mode',
+    );
     assert.match(
         yml,
         /group: ai-review-\$\{\{ github\.repository \}\}.*github\.event_name \}\}/,

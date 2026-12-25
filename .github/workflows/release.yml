@@ -449,6 +449,7 @@ jobs:
           # The job's own token reads check runs (checks: read) for the AI review
           # stage gate and posts the hold comment (pull-requests: write).
           ACTIONS_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          AI_REVIEW_TRIGGER: ${{ vars.AI_REVIEW_TRIGGER || 'on-demand' }}
           DRY_RUN: ${{ github.event.inputs.dry_run }}
         run: |
           set -euo pipefail
@@ -483,6 +484,19 @@ jobs:
             echo "Opened promotion PR #${PR_NUM}."
           else
             echo "Reusing already-open promotion PR #${PR_NUM}."
+          fi
+
+          # Under on-demand AI review (Decision [2026-12-25-0001], default),
+          # opening or updating a PR puts it in "Waiting for AI review" without
+          # calling the model. Request review explicitly via the `ai-review`
+          # label (using the App token so pull_request_target fires cleanly).
+          # Skipped when AI_REVIEW_TRIGGER=auto (in-repo pull_request already runs).
+          if [ "${AI_REVIEW_TRIGGER}" != "auto" ]; then
+            gh label create ai-review --repo "$GITHUB_REPOSITORY" \
+              --description "Request cross-model AI review on this pull request" \
+              --color "0e8a16" >/dev/null 2>&1 || true
+            gh pr edit "$PR_NUM" --repo "$GITHUB_REPOSITORY" --add-label ai-review
+            echo "Requested AI review on promotion PR #${PR_NUM} via 'ai-review' label."
           fi
 
           # AI REVIEW STAGE GATE (fail closed). Green CI is not a passed review:

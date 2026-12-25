@@ -206,6 +206,29 @@ re-run identically later. Mitigation: the resolved model ID and timestamp are
 recorded in every review's audit log, so a verdict is always attributable to
 what produced it.
 
+### Cost controls (output cap, diff budget, and prompt-cache prefix)
+
+Decision [2026-12-25-0002]. To prevent runaway single-call spend without
+lowering the `pro` review floor:
+
+- **Per-gate output & reasoning cap:** `scripts/review-pr.js` caps each gate at
+  `16,384` completion tokens (`AI_REVIEW_MAX_TOKENS`, down from the shared
+  65,536-token code-writer default) and sets `reasoning_effort: "medium"`
+  (`AI_REVIEW_REASONING_EFFORT`, `low` | `medium` | `high` | `off`).
+- **Total diff budget:** `limitDiffForPrompt` enforces both the per-file cap
+  (`100,000` characters) and a total diff cap (`400,000` characters,
+  `AI_REVIEW_MAX_DIFF_CHARS`) so large PRs stay below Vertex's `>200K`
+  long-context 2× pricing tier while keeping omitted file headers visible.
+- **Stable prefix for prompt caching:** `buildGatePrompt` places the shared
+  content (role, Sentinel criteria, severity rubric, ground truth, security
+  boundary, PR metadata, and diff) **before** the gate-specific instructions so
+  gates 2–4 share a byte-identical prefix with gate 1 for Vertex/gateway
+  caching.
+- **Key isolation (operator rule):** external or high-volume repositories
+  should use their own LiteLLM virtual key and team budget rather than sharing
+  the fleet service-account key, so one sprint cannot exhaust the shared team
+  cap for other organizations.
+
 ## Where the human sits
 
 **Before the prompt, not after the output.**

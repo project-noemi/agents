@@ -1,12 +1,12 @@
 # When Your Searches Train the Model: The New Google Search AI-Training Setting
 
-**Project Noemi — Workshop Handout**
-**For Noemi Week 3 — Discernment: Test the Safeguards (companion to the Doorman and 1Claw workshops)**
+**Project NoéMI — Workshop Handout**
+**For NoéMI Week 3 — Discernment: Test the Safeguards (companion to the Doorman and 1Claw workshops)**
 **Audience:** business leaders and practitioners · **Length:** 60 minutes
 
-> The core Noemi point: a default is a decision someone else made for you. The cheapest place to govern AI training on your data is before the new setting inherits your old one.
+> The core NoéMI point: a default is a decision someone else made for you. The cheapest place to govern AI training on your data is before the new setting inherits your old one.
 
-**Attribution:** This handout was prepared jointly: the Project Noemi maintainer provided the idea and direction, Muse (Meta) researched the public sources and assembled the draft, and the maintainer reviewed, approved, and corrected it before publication.
+**Attribution:** This handout was prepared jointly: the Project NoéMI maintainer provided the idea and direction, Muse (Meta) researched the public sources and assembled the draft, and the maintainer reviewed, approved, and corrected it before publication.
 
 ## 1. Hook — 5 minutes: Who decided your searches can train a model?
 
@@ -87,7 +87,7 @@ The three workshops are one perimeter, in three places:
 
 A business that installs only the technical safeguards still has a policy gap: its agents are guarded, but its people's searches are training models on a setting nobody chose.
 
-## 7. Noemi mapping — take-home
+## 7. NoéMI mapping — take-home
 
 - **AI TRiSM:** Trust, Risk and Security Management — this is the third concrete example to point to, next to Doorman and 1Claw, and the first one that is pure governance: no code, no model, just a setting, a date, and a decision.
 - **Week 3 Discernment:** run the section 5 audit as the red-team exercise. The team that can state its inherited value, its chosen value, and the date of the decision has done the work.

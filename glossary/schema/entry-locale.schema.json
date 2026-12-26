@@ -1,0 +1,101 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://project-noemi.com/schemas/glossary/entry-locale.schema.json",
+  "title": "AI Glossary Localized Entry",
+  "description": "Localized content schema for glossary/entries/<slug>/<locale>.json.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "slug",
+    "locale",
+    "draft",
+    "publishAt",
+    "term",
+    "shortDefinition",
+    "plainExplanation",
+    "example",
+    "videoScript",
+    "socialCopy"
+  ],
+  "properties": {
+    "slug": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+      "description": "Lowercase kebab-case slug matching the parent entry directory name."
+    },
+    "locale": {
+      "type": "string",
+      "enum": ["en", "hu", "de", "fr", "es", "th"],
+      "description": "ISO language code matching the filename stem."
+    },
+    "draft": {
+      "type": "boolean",
+      "description": "When true, hides this localized version."
+    },
+    "publishAt": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}(?:T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]+)?(?:Z|[+-][0-9]{2}:[0-9]{2}))?$",
+      "description": "Release date (YYYY-MM-DD) or ISO-8601 date-time with Z or explicit UTC offset."
+    },
+    "term": {
+      "type": "string",
+      "minLength": 1
+    },
+    "shortDefinition": {
+      "type": "string",
+      "minLength": 1
+    },
+    "plainExplanation": {
+      "type": "string",
+      "minLength": 1
+    },
+    "example": {
+      "type": "string",
+      "minLength": 1
+    },
+    "videoScript": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["hook", "body", "cta"],
+      "properties": {
+        "hook": {
+          "type": "string",
+          "minLength": 1
+        },
+        "body": {
+          "type": "string",
+          "minLength": 1
+        },
+        "cta": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "socialCopy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["linkedin", "facebook", "instagram"],
+      "properties": {
+        "linkedin": {
+          "type": "string",
+          "minLength": 1
+        },
+        "facebook": {
+          "type": "string",
+          "minLength": 1
+        },
+        "instagram": {
+          "type": "string",
+          "minLength": 1
+        },
+        "x": {
+          "type": "string"
+        },
+        "youtube": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

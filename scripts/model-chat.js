@@ -88,9 +88,12 @@ function hostOf(apiBase) {
  * forwards `response_format` raw, which Vertex rejects with 400 (verified
  * live 2026-10-22).
  */
-function completionTokenFields(apiBase, env = process.env, model = '') {
+function completionTokenFields(apiBase, env = process.env, model = '', maxTokens = undefined) {
+  const cap = Number.isFinite(Number(maxTokens)) && Number(maxTokens) > 0
+    ? Math.floor(Number(maxTokens))
+    : Number(env.XAI_MAX_TOKENS || 65536);
   const fields = {
-    max_completion_tokens: Number(env.XAI_MAX_TOKENS || 65536),
+    max_completion_tokens: cap,
     // Prose such as "I'll read the files" is not a file edit. JSON mode
     // rejects that reply before it can be committed (Decision [2026-10-04-0003]).
     response_format: { type: 'json_object' },
@@ -284,6 +287,7 @@ async function chatJson({
   messages,
   temperature = 0,
   reasoningEffort,
+  maxCompletionTokens,
   fetchImpl,
   timeoutMs,
   label = 'Model',
@@ -298,7 +302,7 @@ async function chatJson({
     ...(reasoningEffort ? { reasoning_effort: reasoningEffort } : {}),
     // max_tokens counts thinking and the visible answer together. The
     // completion cap is the visible answer only (Decision [2026-10-04-0001]).
-    ...completionTokenFields(apiBase, env, model),
+    ...completionTokenFields(apiBase, env, model, maxCompletionTokens),
   });
   const waitMs = timeoutMs || chatTimeoutMs(env);
   // LiteLLM falls back to a 600s upstream timeout. Raise it to match ours so

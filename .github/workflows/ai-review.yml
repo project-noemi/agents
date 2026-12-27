@@ -261,7 +261,8 @@ jobs:
     steps:
       # Decide before checkout/auth/LLM whether this event is an explicit
       # review request or a normal push waiting for AI review (Decision
-      # [2026-12-25-0001]; unit-tested in scripts/ai-review-trigger.js).
+      # [2026-12-25-0001], amended by [2026-12-27-0001]; unit-tested in
+      # scripts/ai-review-trigger.js and scripts/ai-review-reconcile.js).
       - name: Resolve trigger state
         id: trigger
         env:
@@ -275,29 +276,22 @@ jobs:
             echo "::error title=Invalid AI_REVIEW_TRIGGER::Expected 'on-demand' or 'auto', got '${RAW_MODE}'."
             echo "mode=${mode}" >> "$GITHUB_OUTPUT"
             echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "reconcile=false" >> "$GITHUB_OUTPUT"
             echo "waiting=false" >> "$GITHUB_OUTPUT"
             exit 1
           fi
           echo "mode=${mode}" >> "$GITHUB_OUTPUT"
           if [[ "$mode" == "on-demand" && "$EVENT_NAME" == "pull_request" ]]; then
+            # Do not invoke the model; check after tooling checkout whether
+            # this exact head SHA already has a completed review to reconcile,
+            # otherwise fail closed as "Waiting for AI review".
             echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "reconcile=true" >> "$GITHUB_OUTPUT"
             echo "waiting=true" >> "$GITHUB_OUTPUT"
-            echo "::notice title=Waiting for AI review::AI review is on-demand (AI_REVIEW_TRIGGER=on-demand). No LLM review ran for this push. Add the 'ai-review' label or run 'gh workflow run ai-review.yml -f pr=${PR_NUMBER}' when ready to merge."
-            {
-              echo "### Waiting for AI review"
-              echo ""
-              echo "This pull request is waiting for an explicit AI review request (\`AI_REVIEW_TRIGGER=on-demand\`). No review ran and no model credits were spent."
-              echo ""
-              echo "**Request AI review when ready to merge:**"
-              echo "- Add the **\`ai-review\`** label to PR #${PR_NUMBER} (manual or automation), **or**"
-              echo "- Run \`gh workflow run ai-review.yml -f pr=${PR_NUMBER}\`"
-              echo ""
-              echo "_Repositories that want automatic review on every push can set Actions variable \`AI_REVIEW_TRIGGER=auto\`._"
-            } >> "$GITHUB_STEP_SUMMARY"
-            # Fail closed so required checks block merge until review is requested.
-            exit 1
+            exit 0
           fi
           echo "run=true" >> "$GITHUB_OUTPUT"
+          echo "reconcile=false" >> "$GITHUB_OUTPUT"
           echo "waiting=false" >> "$GITHUB_OUTPUT"
 
       # Resolve PR number from event or input
@@ -322,9 +316,62 @@ jobs:
         with:
           node-version: '24'
 
+      # In on-demand mode on `pull_request`, check whether this exact head SHA
+      # already has a completed review (from `pull_request_target` or
+      # `workflow_dispatch`). When reconciled, mirror its gate verdicts at $0
+      # LLM cost so this check suite turns green; otherwise fail closed as
+      # "Waiting for AI review" (Decision [2026-12-27-0001]).
+      - name: Reconcile existing AI review or wait
+        id: reconcile
+        if: steps.trigger.outputs.reconcile == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ steps.pr.outputs.number }}
+          EVENT_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          rm -f "$RUNNER_TEMP/ai-review-halt" "$RUNNER_TEMP/ai-review-result.json"
+          if [[ -f scripts/ai-review-reconcile.js && -n "$PR_NUMBER" && -n "$EVENT_HEAD_SHA" ]]; then
+            set +e
+            summary=$(node scripts/ai-review-reconcile.js check-pr \
+              --repo "$REPO" \
+              --pr "$PR_NUMBER" \
+              --head-sha "$EVENT_HEAD_SHA" \
+              --out-result "$RUNNER_TEMP/ai-review-result.json" \
+              --out-halt "$RUNNER_TEMP/ai-review-halt")
+            code=$?
+            set -e
+            if [[ $code -eq 0 ]]; then
+              echo "reconciled=true" >> "$GITHUB_OUTPUT"
+              echo "::notice title=AI review reconciled::Existing review for ${EVENT_HEAD_SHA:0:12} verified (${summary}); no model call ran."
+              {
+                echo "### AI review reconciled"
+                echo ""
+                echo "Verified an existing completed AI review for commit \`${EVENT_HEAD_SHA:0:12}\` (\`${summary}\`). No additional model call ran."
+              } >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+          fi
+          echo "reconciled=false" >> "$GITHUB_OUTPUT"
+          echo "::notice title=Waiting for AI review::AI review is on-demand (AI_REVIEW_TRIGGER=on-demand). No LLM review ran for this push. Add the 'ai-review' label or run 'gh workflow run ai-review.yml -f pr=${PR_NUMBER}' when ready to merge."
+          {
+            echo "### Waiting for AI review"
+            echo ""
+            echo "This pull request is waiting for an explicit AI review request (\`AI_REVIEW_TRIGGER=on-demand\`). No review ran and no model credits were spent."
+            echo ""
+            echo "**Request AI review when ready to merge:**"
+            echo "- Add the **\`ai-review\`** label to PR #${PR_NUMBER} (manual or automation), **or**"
+            echo "- Run \`gh workflow run ai-review.yml -f pr=${PR_NUMBER}\`"
+            echo ""
+            echo "_Repositories that want automatic review on every push can set Actions variable \`AI_REVIEW_TRIGGER=auto\`._"
+          } >> "$GITHUB_STEP_SUMMARY"
+          # Fail closed so required checks block merge until review is requested.
+          exit 1
+
       # Double-check config (should be available if we reached this job)
       - name: Check reviewer configuration
         id: config
+        if: steps.trigger.outputs.run == 'true'
         env:
           PROJECT_ID: ${{ vars.INFISICAL_PROJECT_ID }}
           IDENTITY_ID: ${{ vars.INFISICAL_IDENTITY_ID }}
@@ -384,6 +431,7 @@ jobs:
       # stays on vertex.
       - name: Resolve model route
         id: route
+        if: steps.trigger.outputs.run == 'true'
         env:
           PROJECT_ID: ${{ vars.INFISICAL_PROJECT_ID }}
           WANT: ${{ vars.AI_REVIEW_ROUTE || 'auto' }}
@@ -438,6 +486,7 @@ jobs:
 
       - name: Resolve reviewer App ID
         id: appid
+        if: steps.trigger.outputs.run == 'true'
         env:
           PROJECT_ID: ${{ vars.INFISICAL_PROJECT_ID }}
           VAR_APP_ID: ${{ vars.REVIEWER_APP_ID }}
@@ -497,6 +546,7 @@ jobs:
 
       - name: Run three-gate review
         id: review
+        if: steps.trigger.outputs.run == 'true'
         env:
           GITHUB_REPOSITORY: ${{ github.repository }}
           REVIEWER_APP_TOKEN: ${{ steps.apptoken.outputs.token }}
@@ -586,12 +636,17 @@ jobs:
           EVENT_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           REVIEW_OUTCOME: ${{ steps.review.outcome }}
           TRIGGER_WAITING: ${{ steps.trigger.outputs.waiting }}
+          RECONCILED: ${{ steps.reconcile.outputs.reconciled }}
         run: |
-          if [[ "${TRIGGER_WAITING}" == "true" ]]; then
+          if [[ "${TRIGGER_WAITING}" == "true" && "${RECONCILED}" != "true" ]]; then
             msg="waiting for AI review — add the 'ai-review' label or run workflow_dispatch"
             checks=$(jq -cn --arg m "$msg" '{premise:{ok:false,message:$m},framing:{ok:false,message:$m},code:{ok:false,message:$m},compliance:{ok:false,message:$m},all:{ok:false,message:$m}}')
             echo "checks=${checks}" >> "$GITHUB_OUTPUT"
             exit 0
+          fi
+          outcome="$REVIEW_OUTCOME"
+          if [[ "${RECONCILED}" == "true" ]]; then
+            outcome="success"
           fi
           expected="$EVENT_HEAD_SHA"
           if [[ -z "$expected" && -n "$PR_NUMBER" ]]; then
@@ -603,7 +658,7 @@ jobs:
               --result "$RUNNER_TEMP/ai-review-result.json" \
               --halt-file "$RUNNER_TEMP/ai-review-halt" \
               --expected-head "$expected" \
-              --outcome "$REVIEW_OUTCOME") || checks=""
+              --outcome "$outcome") || checks=""
           fi
           if [[ -z "$checks" ]]; then
             # Older tooling ref or an evaluation error: every gate is a non-pass.
@@ -680,7 +735,7 @@ jobs:
   gate:
     name: AI Review (${{ matrix.gate }})
     needs: advisory
-    if: always()
+    if: always() && !(github.event_name == 'pull_request_target' && needs.advisory.result == 'skipped')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: {}
@@ -716,7 +771,7 @@ jobs:
   all-gates:
     name: AI Review (all gates)
     needs: [advisory, gate]
-    if: always()
+    if: always() && !(github.event_name == 'pull_request_target' && needs.advisory.result == 'skipped')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: {}

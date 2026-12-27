@@ -134,6 +134,7 @@ const {
   OVERRIDE_CONTINUE_GATES, OVERRIDE_ACTORS_VAR, parseOverrideActors, parseOverrideCommands, evaluateOverrides,
 } = require('./review-override.js');
 const { buildGateResult } = require('./review-gate-checks.js');
+const { formatResultMarker, formatHaltMarker } = require('./ai-review-reconcile.js');
 const GEMINI_API = 'https://generativelanguage.googleapis.com/v1beta';
 
 /** Canonical Sentinel spec. Always this repo — never the repository under review. */
@@ -184,6 +185,10 @@ const CARVE_OUT = [
   'scripts/ai-review-stage-gate.js',
   // Decides when AI review runs vs holds a PR in "Waiting for AI review".
   'scripts/ai-review-trigger.js',
+  // Reconciles waiting on-demand pull_request check suites after a
+  // pull_request_target review completes.
+  'scripts/ai-review-reconcile.js',
+  '.github/workflows/ai-review-reconcile.yml',
 ];
 
 const GATES = [
@@ -755,6 +760,14 @@ function renderComment(review) {
   }
 
   out.push('---', '', '_Advisory only. This review does not approve, merge, or block. A human decides what happens next._');
+  if (review.head_sha && !review.dry_run) {
+    const marker = formatResultMarker(buildGateResult({
+      gates: review.gates,
+      headSha: review.head_sha,
+      dryRun: false,
+    }));
+    if (marker) out.push('', marker);
+  }
   return out.join('\n');
 }
 
@@ -1198,6 +1211,8 @@ async function main() {
   // --- carve-out: before any model call ----------------------------------
   const carved = detectCarveOut(files);
   if (carved.length) {
+    const haltReason = `carve-out: ${carved.join(', ')}`;
+    const haltMarker = formatHaltMarker({ headSha: pr.head?.sha, reason: haltReason });
     const body = [
       '### AI review halted — governance carve-out',
       '',
@@ -1206,11 +1221,12 @@ async function main() {
       ...carved.map((f) => `- \`${f}\``),
       '',
       'An agent evaluating changes to its own constraints is circular regardless of capability, so this escalates to human review by design. No model was invoked.',
+      ...(haltMarker ? ['', haltMarker] : []),
     ].join('\n');
     if (args.post) await postPrComment(repo, args.pr, ghToken, body);
     process.stderr.write(`${JSON.stringify({ task: 'AI review', result: 'halted: carve-out', carved })}\n`);
     process.stdout.write(`${body}\n`);
-    writeHaltMarker(`carve-out: ${carved.join(', ')}`);
+    writeHaltMarker(haltReason);
     process.exit(3);
   }
 
@@ -1319,6 +1335,8 @@ async function main() {
     model,
     reviewed_at: new Date().toISOString(),
     pr: `${repo}#${args.pr}`,
+    head_sha: pr.head?.sha || '',
+    dry_run: Boolean(args.dryRun),
     sentinel_source: sentinel.source,
     compliance_source: compliance ? compliance.source : null,
     gates,

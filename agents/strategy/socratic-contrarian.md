@@ -150,7 +150,7 @@ Audit records must never contain proprietary customer secrets or raw PII. When h
 
 ## External Tooling Dependencies
 
-- **Local CLI runtime:** Gemini CLI / Claude Code / Node.js for executing analysis scripts.
+- **Local CLI runtime:** Antigravity CLI (`agy`) / Claude Code / Node.js for executing analysis scripts.
 - **n8n Workflow Engine:** Compatible with n8n AI Agent nodes (`@n8n/n8n-nodes-langchain.agent`).
 - **Markdown / Mermaid linter:** For validating structural diagrams and readability.
 

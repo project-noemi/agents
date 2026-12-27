@@ -4,16 +4,17 @@ MODE="builder"
 
 print_usage() {
     cat <<'EOF'
-Usage: bash scripts/verify-env.sh [--mode builder|gemini|claude|codex|grok|docker|n8n]
+Usage: bash scripts/verify-env.sh [--mode builder|antigravity|gemini|claude|codex|grok|docker|n8n]
 
 Modes:
-  builder  Default beginner path. Requires Git, Node.js, and at least one supported local AI client.
-  gemini   Gemini CLI local path.
-  claude   Claude Code CLI local path.
-  codex    OpenAI Codex CLI local path.
-  grok     Grok Build CLI local path.
-  docker   Docker home and runtime verification path.
-  n8n      n8n automation path without assuming a local AI client or Docker.
+  builder      Default beginner path. Requires Git, Node.js, and at least one supported local AI client.
+  antigravity  Antigravity CLI (`agy`) local path (Google's successor to Gemini CLI).
+  gemini       Compatibility alias for `antigravity` (checks `agy`).
+  claude       Claude Code CLI local path.
+  codex        OpenAI Codex CLI local path.
+  grok         Grok Build CLI local path.
+  docker       Docker home and runtime verification path.
+  n8n          n8n automation path without assuming a local AI client or Docker.
 EOF
 }
 
@@ -41,7 +42,7 @@ done
 MODE="$(printf '%s' "$MODE" | tr '[:upper:]' '[:lower:]')"
 
 case "$MODE" in
-    builder|gemini|claude|codex|grok|docker|n8n)
+    builder|antigravity|gemini|claude|codex|grok|docker|n8n)
         ;;
     *)
         echo -e "❌ Unknown mode: $MODE"
@@ -75,7 +76,7 @@ note_tool() {
 check_any_local_client() {
     local found_clients=()
 
-    for tool in gemini claude codex grok; do
+    for tool in agy claude codex grok; do
         if command -v "$tool" >/dev/null 2>&1; then
             found_clients+=("$tool")
         fi
@@ -86,8 +87,14 @@ check_any_local_client() {
         return 0
     fi
 
+    if command -v gemini >/dev/null 2>&1; then
+        echo -e "⚠️  Found legacy 'gemini' binary. Google transitioned Gemini CLI to Antigravity CLI (agy)."
+        echo -e "   Install agy: curl -fsSL https://antigravity.google/cli/install.sh | bash"
+        return 0
+    fi
+
     echo -e "❌ No supported local AI client found."
-    echo -e "   Install at least one of: Gemini CLI, Claude Code CLI, OpenAI Codex, or Grok Build."
+    echo -e "   Install at least one of: Antigravity CLI (agy), Claude Code CLI, OpenAI Codex, or Grok Build."
     return 1
 }
 
@@ -99,8 +106,11 @@ case "$MODE" in
         check_any_local_client || ALL_GOOD=false
         note_tool "Docker" "docker"
         ;;
-    gemini)
-        check_tool "Gemini CLI" "gemini" || ALL_GOOD=false
+    antigravity|gemini)
+        if [ "$MODE" = "gemini" ]; then
+            echo -e "ℹ️  'gemini' mode is a compatibility alias for 'antigravity' (Google transitioned Gemini CLI to Antigravity CLI 'agy')."
+        fi
+        check_tool "Antigravity CLI (agy)" "agy" || ALL_GOOD=false
         note_tool "Docker" "docker"
         ;;
     claude)
@@ -117,14 +127,14 @@ case "$MODE" in
         ;;
     docker)
         check_tool "Docker" "docker" || ALL_GOOD=false
-        note_tool "Gemini CLI" "gemini"
+        note_tool "Antigravity CLI (agy)" "agy"
         note_tool "Claude Code CLI" "claude"
         note_tool "OpenAI Codex CLI" "codex"
         note_tool "Grok Build CLI" "grok"
         ;;
     n8n)
         note_tool "Docker" "docker"
-        note_tool "Gemini CLI" "gemini"
+        note_tool "Antigravity CLI (agy)" "agy"
         note_tool "Claude Code CLI" "claude"
         note_tool "OpenAI Codex CLI" "codex"
         note_tool "Grok Build CLI" "grok"
@@ -236,7 +246,7 @@ case "$MODE" in
     builder)
         echo -e "   Read docs/examples/zero-to-first-agent.md and prove one safe local task first."
         ;;
-    gemini|claude|codex|grok)
+    antigravity|gemini|claude|codex|grok)
         echo -e "   Generate context with node scripts/generate_all.js and run one read-only local task first."
         ;;
     docker)

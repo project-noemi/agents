@@ -3,7 +3,7 @@
 // Agent Skills spec conformance (agentskills.io).
 //
 // The skills-dist catalogue targets the open Agent Skills standard so any
-// spec-implementing agent (Claude, Codex, Copilot, Cursor, Gemini CLI, ...)
+// spec-implementing agent (Claude, Codex, Copilot, Cursor, Antigravity, ...)
 // and any directory (skills.sh, agentskills.io) can consume it. Conformance
 // is proven two ways: our own frontmatter assertions (fast, precise) and the
 // OFFICIAL reference validator `skills-ref` (third-party judgment, so the

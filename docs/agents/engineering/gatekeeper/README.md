@@ -44,7 +44,7 @@ DASHBOARD_API_URL=http://dashboard.noemi.local/api/v1/reports
 
 ## Deployment Options
 
-### Option A: Cron + Gemini CLI (Simplest)
+### Option A: Cron + Antigravity CLI (`agy`) (Simplest)
 
 Best for single-machine setups or testing.
 
@@ -72,8 +72,7 @@ LOGFILE="${LOG_DIR}/$(date +%Y%m%d-%H%M%S).log"
 echo "[$(date -u +%FT%TZ)] Gatekeeper cycle starting" | tee "$LOGFILE"
 
 op run --env-file=.env.template -- \
-  gemini -p agents/engineering/gatekeeper.md \
-  --tool gh \
+  agy -p "Follow agents/engineering/gatekeeper.md and run one gatekeeper cycle using gh." \
   2>&1 | tee -a "$LOGFILE"
 
 echo "[$(date -u +%FT%TZ)] Gatekeeper cycle complete" | tee -a "$LOGFILE"
@@ -104,7 +103,7 @@ crontab -l
 
 ### Option A2: Cron + Grok Build
 
-Same single-machine pattern as Option A, with Grok Build (`grok -p`) instead of Gemini CLI. Install from [`../../../tool-usages/grok-build-local-workspace.md`](../../../tool-usages/grok-build-local-workspace.md).
+Same single-machine pattern as Option A, with Grok Build (`grok -p`) instead of Antigravity CLI (`agy`). Install from [`../../../tool-usages/grok-build-local-workspace.md`](../../../tool-usages/grok-build-local-workspace.md).
 
 ```bash
 #!/usr/bin/env bash

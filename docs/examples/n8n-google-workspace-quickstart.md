@@ -9,7 +9,7 @@ Use this guide when you want:
 - recurring or webhook-driven automations
 - human approval gates before sending, writing, or mutating data
 
-This path uses **n8n credentials**, not the Gemini CLI Workspace extension.
+This path uses **n8n credentials**, not Antigravity CLI (`agy`) Workspace plugins or `gws`.
 
 If you want ad-hoc human-led work in the terminal, use [`../tool-usages/gemini-workspace-quickstart.md`](../tool-usages/gemini-workspace-quickstart.md) instead.
 
@@ -105,7 +105,7 @@ Do not start with fully autonomous send flows.
 ## Common Mistakes
 
 - assuming the n8n API key configures Gmail, Docs, or Gemini nodes
-- assuming Gemini CLI Workspace auth carries over into n8n
+- assuming Antigravity CLI (`agy`) or `gws` Workspace auth carries over into n8n
 - using service accounts without configuring impersonation where Gmail access is required
 - using outdated Gemini node types from older examples
 - putting too much persona text into the Gemini node prompt

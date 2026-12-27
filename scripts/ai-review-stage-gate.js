@@ -24,12 +24,29 @@
  *   Every other state is not a pass:
  *     FAIL     a gate check concluded failure, cancelled, timed_out, skipped,
  *              neutral, action_required, stale or anything other than success
- *     PENDING  a gate check is queued or in progress
+ *     PENDING  a gate check is queued or in progress, or the only failures are
+ *              not a verdict yet (see WAITING IS NOT A VERDICT)
  *     MISSING  no gate checks for this commit (reviewer not run, or a tooling
  *              ref older than #805)
  *   Names may carry a reusable-workflow caller prefix ("review / AI Review
  *   (code)"). Only check runs from the `github-actions` app count, so a check
  *   with a look-alike name from another integration cannot open the gate.
+ *
+ * WAITING IS NOT A VERDICT (Decision [2026-12-27-0002])
+ *   In on-demand mode the `pull_request` run fails every gate check within
+ *   seconds ("Waiting for AI review") while the requested review is still
+ *   starting or running in another workflow run. Reading those failures as
+ *   final held a promotion before its review could finish. Check runs are
+ *   therefore grouped by check suite (one per workflow run):
+ *     - advisory succeeded: the review completed, so its gate failures are a
+ *       verdict and FAIL at once
+ *     - advisory not succeeded: no review completed in that run, so its gate
+ *       failures report "no verdict" and are PENDING, unless the latest
+ *       completed review of this commit did not pass, which stays a FAIL
+ *     - advisory still running, or done with "all gates" not reported yet:
+ *       PENDING, because newer results are on the way
+ *   This only turns some FAILs into PENDING. The PASS rule is unchanged, and
+ *   PENDING is still not a pass when the wait ends.
  *
  * USAGE (CI)
  *   GH_TOKEN=... node scripts/ai-review-stage-gate.js --repo owner/name \
@@ -45,6 +62,7 @@ const API = 'https://api.github.com';
 const STAGE_GATES = ['premise', 'framing', 'code', 'compliance'];
 const ALL_GATES = 'all gates';
 const STAGE_CHECK_RE = /^(?:.+ \/ )?AI Review \((premise|framing|code|compliance|all gates)\)$/;
+const ADVISORY_CHECK_RE = /^(?:.+ \/ )?AI Review \(advisory\)$/;
 const ACTIONS_APP_SLUG = 'github-actions';
 const SHA_RE = /^[0-9a-f]{40}$/;
 
@@ -58,32 +76,87 @@ function isStageCheckName(name) {
   return stageCheckKey(name) !== null;
 }
 
+const suiteIdOf = (run) => (run && run.check_suite && run.check_suite.id) || null;
+const isNewer = (run, prev) => !prev || Number(run.id || 0) > Number(prev.id || 0);
+
+/**
+ * Classify each check suite that ran the advisory job (see WAITING IS NOT A
+ * VERDICT). Suites without an advisory check are absent from both sets, so
+ * their failures stay final.
+ * `verdict` is the "all gates" check run of the latest completed review, if any.
+ * @returns {{noVerdict: Set<number>, unsettled: Set<number>, verdict: object|null}}
+ */
+function classifySuites(checkRuns) {
+  const suites = new Map();
+  for (const run of checkRuns) {
+    const id = suiteIdOf(run);
+    if (!id || (run.app && run.app.slug) !== ACTIONS_APP_SLUG) continue;
+    const suite = suites.get(id) || { advisory: null, allGates: null };
+    if (ADVISORY_CHECK_RE.test(String(run.name || ''))) {
+      if (isNewer(run, suite.advisory)) suite.advisory = run;
+    } else if (stageCheckKey(run.name) === ALL_GATES && isNewer(run, suite.allGates)) {
+      suite.allGates = run;
+    }
+    suites.set(id, suite);
+  }
+  const noVerdict = new Set();
+  const unsettled = new Set();
+  let verdict = null;
+  for (const [id, { advisory, allGates }] of suites) {
+    if (!advisory) continue;
+    if (advisory.status !== 'completed') {
+      unsettled.add(id);
+    } else if (advisory.conclusion !== 'success') {
+      noVerdict.add(id);
+    } else if (!allGates || allGates.status !== 'completed' || !isNewer(allGates, advisory)) {
+      // The gate jobs start only after advisory ends; an older "all gates"
+      // belongs to a previous attempt of the same workflow run.
+      unsettled.add(id);
+    } else if (isNewer(allGates, verdict)) {
+      verdict = allGates;
+    }
+  }
+  return { noVerdict, unsettled, verdict };
+}
+
 /**
  * Decide the gate from the check runs of ONE commit (the head SHA).
- * @param {Array<{id?: number, name: string, status: string, conclusion: string|null, app?: {slug?: string}}>} checkRuns
+ * @param {Array<{id?: number, name: string, status: string, conclusion: string|null, app?: {slug?: string}, check_suite?: {id?: number}}>} checkRuns
  * @returns {{state: 'pass'|'fail'|'pending'|'missing', pass: boolean, reason: string, failing: string[], pending: string[]}}
  */
 function evaluateStageGate(checkRuns) {
+  const all = (Array.isArray(checkRuns) ? checkRuns : []).filter(Boolean);
   const latest = new Map();
-  for (const run of Array.isArray(checkRuns) ? checkRuns : []) {
-    if (!run || !isStageCheckName(run.name)) continue;
+  for (const run of all) {
+    if (!isStageCheckName(run.name)) continue;
     if ((run.app && run.app.slug) !== ACTIONS_APP_SLUG) continue;
-    const prev = latest.get(run.name);
-    if (!prev || Number(run.id || 0) > Number(prev.id || 0)) latest.set(run.name, run);
+    if (isNewer(run, latest.get(run.name))) latest.set(run.name, run);
   }
 
   const failing = [];
   const pending = [];
   const passed = new Set();
+  const failingSuites = [];
   for (const [name, run] of latest) {
     if (run.status !== 'completed') pending.push(name);
-    else if (run.conclusion !== 'success') failing.push(`${name}=${run.conclusion || 'none'}`);
-    else passed.add(stageCheckKey(name));
+    else if (run.conclusion !== 'success') {
+      failing.push(`${name}=${run.conclusion || 'none'}`);
+      failingSuites.push(suiteIdOf(run));
+    } else passed.add(stageCheckKey(name));
   }
   failing.sort();
   pending.sort();
 
   if (failing.length) {
+    const { noVerdict, unsettled, verdict } = classifySuites(all);
+    const reviewFailed = Boolean(verdict) && verdict.conclusion !== 'success';
+    const onlyWaiting = !reviewFailed && failingSuites.every((id) => noVerdict.has(id));
+    if (unsettled.size > 0 || onlyWaiting) {
+      let why = 'no AI review has completed for this commit';
+      if (unsettled.size > 0) why = 'an AI review run has not finished';
+      else if (verdict) why = 'a review passed, but a newer run is waiting for AI review';
+      return { state: 'pending', pass: false, reason: `${why}; not passing so far: ${failing.join(', ')}`, failing, pending };
+    }
     return { state: 'fail', pass: false, reason: `AI review stage checks not passing: ${failing.join(', ')}`, failing, pending };
   }
   if (pending.length) {

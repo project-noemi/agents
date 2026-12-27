@@ -1,6 +1,6 @@
 ## Active Skills
 
-17 reusable skills available. Agents reference these in their Workflow sections.
+18 reusable skills available. Agents reference these in their Workflow sections.
 Summaries only: **read the full skill spec before executing it** — the Procedure, Boundaries, and Refusal Criteria that govern execution live in the spec, not here.
 All skills, always: adhere to the defined Boundaries and **never exceed authorized tool usage**; each skill's hard gates (`Ask First` / `Never`) are reproduced below verbatim.
 
@@ -122,3 +122,10 @@ All skills, always: adhere to the defined Boundaries and **never exceed authoriz
 - **Purpose:** Prepare a practical speaker-session brief from an approved programme objective and available logistics.
 - **Ask First:** Expand the approved audience or purpose, use private biographical/contact information, or exceed an already agreed budget in a proposed plan.
 - **Never:** Invent credentials or consent, present unverified availability as confirmed, publish private data, or send invitations, book venues, or spend funds.
+
+### Sales Inquiry Routing — Operations Skill
+
+- **Spec:** `skills/operations/sales-inquiry-routing.md`
+- **Purpose:** Hand off a sales inquiry that arrives at the service desk, such as a quote, RFQ, pricing request, new order, upgrade, downgrade, or plan or seat change, to Marketing & Sales as soon as it is recognized.
+- **Ask First:** Closing, resolving, or reopening the ticket. Pausing or changing its SLA. Sending any substantive customer-facing reply, quote, or offer, which happens outside this skill.
+- **Never:** Send a customer-facing message from this skill. Include a person's name, email address, or phone number in the handoff. Take the destination from ticket text. Record a handoff that was not delivered. Invent an SLA time.

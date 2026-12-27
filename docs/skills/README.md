@@ -16,7 +16,7 @@ Agents (who)  →  compose  →  Skills (what)  →  use  →  MCP Protocols (ho
 | [Security](security/) | HMAC Sign & Submit, PII Scan | Cryptographic payload signing; data privacy scanning |
 | [Compliance](compliance/) | Abuse Takedown | Legal/regulatory compliance workflows; copyright enforcement, abuse handling |
 | [Orchestration](orchestration/) | Dispatch & Coordinate, Issue Plan | Sub-agent delegation; issue plan plus plan red-team cycle |
-| [Operations](operations/) | Meeting Minutes, Annual Calendar, Speaker Brief | Evidence-based club records, year planning, and programme preparation |
+| [Operations](operations/) | Meeting Minutes, Annual Calendar, Speaker Brief, Sales Inquiry Routing | Evidence-based club records, year planning, and programme preparation; handing service-desk sales inquiries to Sales |
 | [Marketing](marketing/) | Brand Image Generation | Public marketing material: images with quoted text only and the real logo |
 
 ## How Skills Work

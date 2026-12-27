@@ -34,6 +34,7 @@
     "orchestration/spec-author",
     "operations/meeting-minutes",
     "operations/annual-calendar",
-    "operations/speaker-brief"
+    "operations/speaker-brief",
+    "operations/sales-inquiry-routing"
   ]
 }

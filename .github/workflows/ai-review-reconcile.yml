@@ -1,0 +1,69 @@
+# Reconcile waiting on-demand `pull_request` AI review check suites once a
+# privileged `pull_request_target` review completes (Decision [2026-12-27-0001]).
+#
+# WHY A SEPARATE WORKFLOW
+#   In `on-demand` mode, `pull_request` runs `AI Review (advisory)` and fails
+#   closed ("Waiting for AI review") so branch protection blocks unreviewed
+#   merges. When a maintainer adds the `ai-review` label, `pull_request_target`
+#   runs the review in a SEPARATE check suite. GitHub Branch Protection requires
+#   every check suite reporting the required check name on that head SHA to pass,
+#   so the waiting `pull_request` check suite must be re-run to turn green.
+#
+#   Re-running a workflow run requires `actions: write`. Keeping that permission
+#   here (in a `workflow_run` reconciler) rather than inside `ai-review.yml`
+#   avoids breaking existing `@main` fleet callers that only grant
+#   `contents: read`, `pull-requests: write`, `id-token: write`.
+#
+# SAFETY
+#   - `workflow_run` always executes the trusted workflow from the default branch,
+#     never PR code.
+#   - Only acts when the triggering run is `pull_request_target` (never on
+#     `pull_request` runs, so re-running `pull_request` runs cannot recurse).
+#   - Only re-runs failed/cancelled `pull_request` runs for the exact same head
+#     SHA after verifying `AI Review (advisory)` actually succeeded on the
+#     triggering run.
+name: AI Review (reconcile)
+
+on:
+  workflow_run:
+    workflows: ["AI Review (advisory)"]
+    types: [completed]
+
+permissions:
+  actions: write
+  contents: read
+
+concurrency:
+  group: ai-review-reconcile-${{ github.repository }}-${{ github.event.workflow_run.head_sha }}
+  cancel-in-progress: false
+
+jobs:
+  reconcile:
+    name: Reconcile waiting pull_request AI review
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    if: |
+      github.event.workflow_run.event == 'pull_request_target' &&
+      github.event.workflow_run.conclusion != 'cancelled' &&
+      github.event.workflow_run.conclusion != 'skipped'
+    steps:
+      # Trusted default branch checkout — never PR head code.
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Re-run waiting pull_request AI review checks
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          TRIGGER_RUN_ID: ${{ github.event.workflow_run.id }}
+          WORKFLOW_ID: ${{ github.event.workflow_run.workflow_id }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          node scripts/ai-review-reconcile.js rerun-waiting \
+            --repo "$REPO" \
+            --trigger-run-id "$TRIGGER_RUN_ID" \
+            --workflow-id "$WORKFLOW_ID" \
+            --head-sha "$HEAD_SHA"

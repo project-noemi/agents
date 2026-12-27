@@ -9,7 +9,7 @@ queries:
 
 # Project NoéMI — Public Reference Guide
 
-**Edition 2026.11.10**
+**Edition 2026.12.27**
 
 > **"We help you future-proof your organization against AI, by using AI."**
 
@@ -274,15 +274,15 @@ The risk of infinite loops in autonomous multi-agent systems, where agents trigg
 
 ### Cross-Model Review
 
-The practice of having one model family produce work and a **different** model family review it. Two instances of the same model share training data and therefore share blind spots: a misreading made while writing is likely repeated while reviewing. "A second AI checked it" is only a real control if the second AI can fail differently from the first. In NoéMI, a producing host (Claude Code, Antigravity CLI, Codex, or Grok Build) writes; **Gemini** reviews. The required GitHub check is **AI Review (advisory)**.
+The practice of having one model family produce work and a **different** model family review it. Two instances of the same model share training data and therefore share blind spots: a misreading made while writing is likely repeated while reviewing. "A second AI checked it" is only a real control if the second AI can fail differently from the first. In NoéMI, a producing host (Claude Code, Antigravity CLI, Codex, or Grok Build) writes; **Gemini** reviews. The required GitHub check is **AI Review (advisory)**. By default the review runs on request, when a pull request is ready to merge, rather than on every push. Until it has run, the check reports "Waiting for AI review" and fails, so an unreviewed change is blocked instead of passing silently.
 
 ### CalVer
 
-Date-versioned releases (`YYYY.MM.DD`, UTC). A governance baseline uses a calendar date so "how current is this copy?" is readable without a SemVer lookup table. Quiet days mint nothing; a `feat` or `fix` on `develop` promotes to `main` and stamps a tag. See [`docs/RELEASE_PROCESS.md`](RELEASE_PROCESS.md).
+Date-versioned releases (`YYYY.MM.DD`, UTC). A governance baseline uses a calendar date so "how current is this copy?" is readable without a SemVer lookup table. Quiet days mint nothing; a `feat` or `fix` on `develop`, or a change to the documents the Knowledge MCP serves, promotes to `main` and stamps a tag. See [`docs/RELEASE_PROCESS.md`](RELEASE_PROCESS.md).
 
 ### Agent Skills
 
-Portable skill packages (`skills-dist/<slug>/SKILL.md`) in the [Agent Skills](https://agentskills.io) shape, with mandates in `references/mandates.md`. Hosts load `AGENTS.md` on demand; `CLAUDE.md` and `GEMINI.md` are the single-line pointer `@AGENTS.md`, not catalogs.
+Portable skill packages (`skills-dist/<slug>/SKILL.md`) in the [Agent Skills](https://agentskills.io) shape, with mandates in `references/mandates.md`. Hosts load `AGENTS.md` on demand; `CLAUDE.md` and `GEMINI.md` are the single-line pointer `@AGENTS.md`, not catalogs. Some skills package a safeguard rather than a task: [complete retrieval](../skills/verification/complete-retrieval.md) before an agent answers "there is none", a [recipient gate](../skills/security/recipient-gate.md) so no model holds an address, and [propose-then-confirm](../skills/orchestration/propose-then-confirm.md) for forms an agent fills in.
 
 ### Coding Loop
 
@@ -913,7 +913,7 @@ This document serves as the entry point to the NoéMI Agents Library. Below is a
 | [`docs/AGENT_TEMPLATE.md`](AGENT_TEMPLATE.md) | Canonical template for all agent specifications |
 | [`docs/AGENT_INDEX.md`](AGENT_INDEX.md) | Generated index of every agent specification, with its role |
 | [`docs/CONSUMING_AS_REFERENCE.md`](CONSUMING_AS_REFERENCE.md) | Including the library read-only in a product repository, with the host's rules winning |
-| [`docs/AI_REVIEW_GOVERNANCE.md`](AI_REVIEW_GOVERNANCE.md) | Cross-model review framework: the three gates, severity rubric, carve-out, and phased rollout |
+| [`docs/AI_REVIEW_GOVERNANCE.md`](AI_REVIEW_GOVERNANCE.md) | Cross-model review framework: the four gates, severity rubric, carve-out, and phased rollout |
 | [`docs/RELEASE_PROCESS.md`](RELEASE_PROCESS.md) | CalVer `YYYY.MM.DD` promotion, tagging, and the weekly human-gated digest |
 | [`docs/MACHINE_IDENTITY.md`](MACHINE_IDENTITY.md) | Machine identity register — separating producing and reviewing agents by credential |
 | [`docs/PHASE_ZERO_SECURITY_BASELINE.md`](PHASE_ZERO_SECURITY_BASELINE.md) | Client-side guide to Phase 0 security |

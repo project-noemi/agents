@@ -6,7 +6,7 @@
 
 > The core NoéMI point: an agent that signs in with your credentials is not a delegate with its own authority. To the service on the other side, it is you — including when it misunderstands you.
 
-**Attribution:** This handout was prepared jointly: the project owner provided the idea and direction, Muse (Meta) researched the public sources and assembled the draft, and the project owner reviewed, approved, and corrected it before publication.
+**Attribution:** This handout was prepared jointly: the project owner provided the idea and direction, Muse (Meta) researched the public sources and assembled the draft, and the project owner reviews and merges.
 
 ## 1. Hook — 5 minutes: Whose name is on the transaction?
 

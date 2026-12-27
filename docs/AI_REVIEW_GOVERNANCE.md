@@ -142,11 +142,12 @@ The reviewer halts and escalates to human review when a diff touches:
 - `.github/CODEOWNERS`
 - `.github/workflows/require-develop-source.yml`
 - `.github/workflows/ai-review.yml`
+- `.github/workflows/ai-review-reconcile.yml`
 - `.github/workflows/calibration-watch.yml`
 - `docs/MACHINE_IDENTITY.md` (the identity register)
 - this document
 - `scripts/review-pr.js` and `scripts/calibration-watch.js`
-- `scripts/review-gate-checks.js`, `scripts/ai-review-stage-gate.js`, and `scripts/ai-review-trigger.js`
+- `scripts/review-gate-checks.js`, `scripts/ai-review-stage-gate.js`, `scripts/ai-review-trigger.js`, and `scripts/ai-review-reconcile.js`
 - `scripts/model-config.js` and `scripts/model-chat.js` (the model route and the chat call every gate uses)
 - `agents/coding/sentinel/core.md` and `agents/coding/sentinel/compliance.md`
 - `agents/engineering/pr-reviewer.md`
@@ -314,12 +315,48 @@ pass `trigger-mode` in a fleet caller):
 
 GitHub branch protection treats a `skipped` required check as **passing**. If
 `AI Review (advisory)` were skipped on unrequested pushes, any repository
-requiring `AI Review (advisory)` could merge unreviewed code. Instead, the
-first step of `advisory` (`Resolve trigger state`, mirrored and unit-tested in
-`scripts/ai-review-trigger.js`) runs before checkout, Infisical login, or any
-model call (~2 seconds, $0), writes a **"Waiting for AI review"** summary with
-trigger instructions, and exits non-zero. The per-gate jobs (`if: always()`)
-likewise report `"waiting for AI review"` as an explicit non-pass.
+requiring `AI Review (advisory)` could merge unreviewed code. Instead, on
+`pull_request` pushes in `on-demand` mode, `advisory` (`Resolve trigger state`
++ `Reconcile existing AI review or wait`, mirrored and unit-tested in
+`scripts/ai-review-trigger.js` and `scripts/ai-review-reconcile.js`) never
+calls Infisical, GCP, or any LLM: if no verified review exists yet for the
+current head SHA, it writes a **"Waiting for AI review"** summary with trigger
+instructions and exits non-zero, and the per-gate jobs report the same waiting
+non-pass.
+
+### Cross-check-suite reconciliation (Decision [2026-12-27-0001])
+
+GitHub Actions places `pull_request` and `pull_request_target` runs in
+**separate check suites**, and GitHub Branch Protection requires every check
+suite reporting a required check name on the head SHA to pass. Without
+reconciliation, a passing `pull_request_target` review (`ai-review` label)
+would leave the earlier `pull_request` waiting check suite permanently failed
+and block merging (observed on PR #907 and PR #931).
+
+Two pieces resolve this with zero branch-protection or fleet-caller permission
+changes:
+
+1. **SHA-bound reconciliation on `pull_request` (`scripts/ai-review-reconcile.js`):**
+   `scripts/review-pr.js` embeds a SHA-bound `<!-- noemi-review-result:{...} -->`
+   (or `<!-- noemi-review-halt:{...} -->`) marker in its comment. When a waiting
+   `pull_request` run is re-run after review, `advisory` verifies an existing
+   review for the exact head SHA (from an exact trusted reviewer login —
+   `noemi-reviewer-bot[bot]` or `noemi-reviewer`, never `github-actions[bot]` —
+   or from a completed `pull_request_target` run of `.github/workflows/ai-review.yml`)
+   and mirrors its exact per-gate verdicts at zero model cost.
+2. **Automatic re-run via `workflow_run` (`.github/workflows/ai-review-reconcile.yml`):**
+   When a `pull_request_target` run of `"AI Review (advisory)"` completes with
+   `AI Review (advisory)` = `success`, this separate workflow (holding
+   `actions: write`, so `ai-review.yml` and `@main` fleet callers need no new
+   permissions) automatically re-runs any failed/cancelled `pull_request` run on
+   the same head SHA. Fleet repositories requiring `review / AI Review (advisory)`
+   or `review / AI Review (all gates)` in `on-demand` mode can deploy
+   `templates/ci/ai-review-reconcile.yml` for zero-click reconciliation (or
+   click **Re-run all jobs** on the waiting `pull_request` run).
+3. **No spurious failures on skipped `pull_request_target` events:**
+   `gate` and `all-gates` skip when `github.event_name == 'pull_request_target' && needs.advisory.result == 'skipped'`
+   so `synchronize` or unrelated labels (`dependencies`, `javascript`) do not
+   leave five permanent red gate checks on the PR.
 
 ### Requesting review (manual or automated)
 

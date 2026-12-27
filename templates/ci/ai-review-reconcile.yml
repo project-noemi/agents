@@ -1,0 +1,61 @@
+# Cross-model AI review — optional fleet on-demand check-suite reconciler
+# (Decision [2026-12-27-0001]).
+#
+# Deploy this alongside `.github/workflows/ai-review.yml` in any repository
+# that uses `AI_REVIEW_TRIGGER=on-demand` (the default) AND lists
+# `review / AI Review (advisory)` or `review / AI Review (all gates)` as a
+# required status check in branch protection.
+#
+# When a `pull_request_target` review completes (`ai-review` label), this
+# workflow automatically re-runs the waiting `pull_request` run on the same
+# head SHA so the waiting check suite reconciles to green without a manual
+# "Re-run all jobs" click. It never checks out PR code and never runs on
+# `pull_request` completions (zero recursion risk).
+name: AI Review (reconcile)
+
+on:
+  workflow_run:
+    workflows: ["AI Review (advisory)"]
+    types: [completed]
+
+permissions:
+  actions: write
+  contents: read
+
+concurrency:
+  group: ai-review-reconcile-${{ github.repository }}-${{ github.event.workflow_run.head_sha }}
+  cancel-in-progress: false
+
+jobs:
+  reconcile:
+    name: Reconcile waiting pull_request AI review
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    if: |
+      github.event.workflow_run.event == 'pull_request_target' &&
+      github.event.workflow_run.conclusion != 'cancelled' &&
+      github.event.workflow_run.conclusion != 'skipped'
+    steps:
+      # Always the tooling repo at a pinned ref — never PR head code.
+      - uses: actions/checkout@v4
+        with:
+          repository: project-noemi/agents
+          ref: main
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Re-run waiting pull_request AI review checks
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          TRIGGER_RUN_ID: ${{ github.event.workflow_run.id }}
+          WORKFLOW_ID: ${{ github.event.workflow_run.workflow_id }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          node scripts/ai-review-reconcile.js rerun-waiting \
+            --repo "$REPO" \
+            --trigger-run-id "$TRIGGER_RUN_ID" \
+            --workflow-id "$WORKFLOW_ID" \
+            --head-sha "$HEAD_SHA"

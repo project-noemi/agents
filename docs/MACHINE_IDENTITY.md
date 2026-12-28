@@ -40,8 +40,8 @@ identities have named owners (`docs/phase-zero-assessment/weighted-assessment-sp
 | **Status** | **Provisioned** 2026-08-02 |
 | **Purpose** | Open branches and pull requests on behalf of AI agents |
 | **Named owner** | `@WSwarm` (Balazs Nagy) |
-| **Credential type** | Fine-grained PAT (default) plus optional classic PAT (cross-org) |
-| **Credential store** | Infisical — secrets `AGENT_GH_TOKEN` and `AGENT_GH_TOKEN_CLASSIC` |
+| **Credential type** | Fine-grained PAT (default) plus optional classic PAT (cross-org) for the API. One ed25519 SSH key per operator workstation for Git transport ([Git transport over SSH](#git-transport-over-ssh)) |
+| **Credential store** | Infisical — secrets `AGENT_GH_TOKEN` and `AGENT_GH_TOKEN_CLASSIC`. SSH private keys live only on their workstation; escrow location not yet recorded |
 | **Repo permission** | Fine-grained: `write` on `project-noemi/agents`. Classic: org-wide `repo` as the same `noemi-agent` user |
 | **Rotation** | 90 days, or immediately on suspected exposure |
 | **First rotation due** | 2026-10-31 |
@@ -549,6 +549,59 @@ merge with their own credentials — the separation is the point.
 Remote sandboxes without `gh` use `node scripts/agent-pr.js` instead (same
 token, same identity guard). See the scheduled-session contract below.
 
+## Git transport over SSH
+
+On operator workstations, agents push Git over SSH. Each workstation holds one
+key per identity, and `~/.ssh/config` gives each identity its own host alias:
+
+| Identity | Private key | SSH host | Remote form |
+|---|---|---|---|
+| Human operator | `~/.ssh/id_ed25519_github_<human>` | `github.com` | `git@github.com:ORG/REPO.git` |
+| `noemi-agent` | `~/.ssh/id_ed25519_github_noemi-agent` | `github-noemi-agent` | `git@github-noemi-agent:ORG/REPO.git` |
+
+```sshconfig
+Host github-noemi-agent
+  HostName github.com
+  User git
+  IdentityFile ~/.ssh/id_ed25519_github_noemi-agent
+  IdentitiesOnly yes
+```
+
+- **`origin` is the human.** In a workstation clone, `origin` authenticates as
+  the operator. Push agent branches to the agent alias explicitly:
+  `git push git@github-noemi-agent:ORG/REPO.git HEAD:refs/heads/<branch>`.
+  Push identity is recorded at push time and cannot be corrected afterwards.
+- **SSH carries Git only.** Open the pull request with the token through
+  `scripts/agent-gh.sh`, as in [Usage](#usage). The token decides PR authorship.
+- **`IdentitiesOnly yes` is required.** Without it, ssh can offer a key that
+  belongs to the other identity first. GitHub then accepts it, and the push is
+  attributed to the wrong account without any error.
+- **Verify before pushing.** `ssh -T git@github-noemi-agent` must answer
+  `Hi noemi-agent!`. On `Permission denied (publickey)`, stop and surface the
+  gap. Never fall back to `origin`.
+- **An SSH key has no scopes.** It can push to every repository `noemi-agent`
+  can write to, including `.github/workflows/*`, which the fine-grained token
+  refuses. So for SSH pushes the boundary is the account's effective
+  permission (see [Effective-permission posture](#effective-permission-posture--the-token-is-the-boundary)),
+  not a token scope.
+- **One key per workstation.** Keys are never copied between machines, so a
+  lost or retired workstation means revoking exactly one key.
+- **Agents never read, print, copy or upload the private key files.**
+
+### Adding a workstation
+
+1. On the workstation, as the operator:
+   `ssh-keygen -t ed25519 -N "" -C "noemi-agent@<host> github" -f ~/.ssh/id_ed25519_github_noemi-agent`.
+   The key has no passphrase so unattended agents can use it. File permissions
+   (`600`) and disk encryption protect it.
+2. Add the `Host github-noemi-agent` block above to `~/.ssh/config`.
+3. A human signed in as `noemi-agent` adds the public key under Settings → SSH
+   and GPG keys (type *Authentication*), titled with the host name. The producer
+   tokens deliberately lack `admin:public_key`: as in the
+   [Provisioning runbook](#provisioning-runbook), an agent must not register its
+   own credentials.
+4. Verify with `ssh -T git@github-noemi-agent`.
+
 ## Scheduled-session environment contract
 
 The scheduled Doc routine — and any other remote sandbox that has Node and
@@ -619,6 +672,9 @@ becomes unmergeable and admins have no escape hatch.
 - **Revoke immediately** if a token appears in logs, a commit, a chat
   transcript, or CI output. Revoking is safe — it only stops agents from opening
   PRs; it cannot affect merged history.
+- **Revoke an SSH key** when its workstation is retired, lost or reimaged:
+  signed in as `noemi-agent`, delete it under Settings → SSH and GPG keys.
+  `https://github.com/noemi-agent.keys` lists the registered public keys.
 - **Audit** what the producer did: `gh search prs --author=noemi-agent --repo project-noemi/agents`
 - **Audit** what the release App did: `gh search prs --author=app/noemi-release-bot --repo project-noemi/agents`
 - **Re-key the release App** on suspected exposure of `RELEASE_APP_PRIVATE_KEY`:

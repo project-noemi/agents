@@ -45,7 +45,7 @@ test('on-demand mode holds normal pull_request pushes in fail-closed waiting sta
     }
 });
 
-test('on-demand mode runs only on ai-review label addition or workflow_dispatch, and consumes the label', () => {
+test('on-demand mode runs on ai-review label addition, leftover label, or workflow_dispatch, and consumes the label', () => {
     const labeled = evaluateTrigger({
         triggerMode: 'on-demand',
         eventName: 'pull_request_target',
@@ -63,7 +63,9 @@ test('on-demand mode runs only on ai-review label addition or workflow_dispatch,
     assert.equal(dispatch.decision, 'run');
     assert.equal(dispatch.consumeLabel, true);
 
-    // Unrelated label or subsequent synchronize does NOT re-run in on-demand mode.
+    // Unrelated label does NOT re-run. A leftover ai-review label on
+    // synchronize/reopened is still a request: GitHub emits no second
+    // `labeled` event when the label is already present.
     const otherLabel = evaluateTrigger({
         triggerMode: 'on-demand',
         eventName: 'pull_request_target',
@@ -79,7 +81,8 @@ test('on-demand mode runs only on ai-review label addition or workflow_dispatch,
         action: 'synchronize',
         labels: [TRIGGER_LABEL],
     });
-    assert.equal(syncWithLabel.decision, 'skip');
+    assert.equal(syncWithLabel.decision, 'run');
+    assert.equal(syncWithLabel.consumeLabel, true);
 });
 
 test('auto mode preserves legacy in-repo pull_request and sticky fork ai-review behavior', () => {

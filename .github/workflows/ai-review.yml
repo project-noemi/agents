@@ -230,6 +230,7 @@ jobs:
               echo "To request AI review when ready to merge:"
               echo "- Add the **\`ai-review\`** label to PR #${{ github.event.pull_request.number }}, or"
               echo "- Run \`gh workflow run ai-review.yml -f pr=${{ github.event.pull_request.number }}\`"
+              echo "- If **\`ai-review\`** is already on the PR, remove it and add it again"
             } >> "$GITHUB_STEP_SUMMARY"
           fi
 
@@ -255,7 +256,7 @@ jobs:
     if: |
       (github.event_name == 'pull_request' && ((inputs.trigger-mode || vars.AI_REVIEW_TRIGGER || 'on-demand') != 'auto' || vars.INFISICAL_PROJECT_ID != '' || github.event.pull_request.head.repo.full_name == github.repository)) ||
       (github.event_name == 'pull_request_target' && github.event.action == 'labeled' && github.event.label.name == 'ai-review') ||
-      (github.event_name == 'pull_request_target' && github.event.action != 'labeled' && (inputs.trigger-mode || vars.AI_REVIEW_TRIGGER || 'on-demand') == 'auto' && contains(github.event.pull_request.labels.*.name, 'ai-review')) ||
+      (github.event_name == 'pull_request_target' && github.event.action != 'labeled' && contains(github.event.pull_request.labels.*.name, 'ai-review')) ||
       github.event_name == 'workflow_dispatch' ||
       github.event_name == 'workflow_call'
     steps:
@@ -297,6 +298,9 @@ jobs:
       # Resolve PR number from event or input
       - name: Resolve PR number and trigger context
         id: pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
         run: |
           if [[ "${{ github.event_name }}" == "pull_request_target" ]]; then
             echo "number=${{ github.event.pull_request.number }}" >> "$GITHUB_OUTPUT"
@@ -304,6 +308,14 @@ jobs:
           else
             echo "number=${{ github.event.pull_request.number || inputs.pr }}" >> "$GITHUB_OUTPUT"
             echo "is_label_gated=false" >> "$GITHUB_OUTPUT"
+          fi
+          # workflow_dispatch checks attach to the selected branch SHA, not the
+          # PR head. Record the reviewed PR and its head so reconcile can re-run
+          # the waiting pull_request suite on the commit branch protection reads.
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
+            pr_number="${{ inputs.pr }}"
+            pr_head=$(gh api "repos/${REPO}/pulls/${pr_number}" --jq .head.sha)
+            echo "NOEMI_REVIEW_PR=${pr_number} HEAD=${pr_head}"
           fi
 
       # ALWAYS the tooling repo at a pinned ref — never the PR head.
@@ -353,7 +365,7 @@ jobs:
             fi
           fi
           echo "reconciled=false" >> "$GITHUB_OUTPUT"
-          echo "::notice title=Waiting for AI review::AI review is on-demand (AI_REVIEW_TRIGGER=on-demand). No LLM review ran for this push. Add the 'ai-review' label or run 'gh workflow run ai-review.yml -f pr=${PR_NUMBER}' when ready to merge."
+          echo "::notice title=Waiting for AI review::AI review is on-demand (AI_REVIEW_TRIGGER=on-demand). No LLM review ran for this push. Add the 'ai-review' label or run 'gh workflow run ai-review.yml -f pr=${PR_NUMBER}' when ready to merge. If the label is already on the PR, remove it and add it again."
           {
             echo "### Waiting for AI review"
             echo ""
@@ -362,6 +374,7 @@ jobs:
             echo "**Request AI review when ready to merge:**"
             echo "- Add the **\`ai-review\`** label to PR #${PR_NUMBER} (manual or automation), **or**"
             echo "- Run \`gh workflow run ai-review.yml -f pr=${PR_NUMBER}\`"
+            echo "- If **\`ai-review\`** is already on the PR, remove it and add it again so GitHub emits a new \`labeled\` event"
             echo ""
             echo "_Repositories that want automatic review on every push can set Actions variable \`AI_REVIEW_TRIGGER=auto\`._"
           } >> "$GITHUB_STEP_SUMMARY"

@@ -278,7 +278,7 @@ The 4 Ds of AI Fluency — Dakan, R. and Feller, J., "Framework for AI Fluency,"
 ## License & Transparency
 
 **Category:** [Fair Source](https://fair.io/)
-**License:** Functional Source License ([FSL-1.1-Apache-2.0](LICENSE))
+**License:** Business Source License 1.1 ([BUSL-1.1](LICENSE), 6-month Change Date to Apache-2.0)
 **Promise:** [NoéMI Transparent Source Guarantee](docs/TRANSPARENT_SOURCE.md)
 
 NoéMI uses a Fair Source distribution model. You are free to read, modify, use, and redistribute the framework; the only restriction is offering NoéMI itself as a competing commercial managed service. To ensure an ever-growing open-source commons, **each published version of NoéMI (tracked via tagged releases) automatically converts to the pure Apache 2.0 license exactly two years after its publication date.**

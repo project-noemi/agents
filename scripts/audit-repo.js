@@ -259,11 +259,12 @@ function checkLayerCompliance() {
 }
 
 // Licensing posture consistency check — resolves Clarification [2026-07-11] Licensing
-// Posture Missing from the Requirements Contract (Decision [2026-07-13-0002]).
-// Verifies that the FSL-1.1-Apache-2.0 declaration in LICENSE and the SPDX identifier
+// Posture Missing from the Requirements Contract (Decision [2026-07-13-0002], updated
+// 2026-12-29 to BUSL-1.1 with a 6-month Apache-2.0 Change Date).
+// Verifies that the BUSL-1.1 declaration in LICENSE and the SPDX identifier
 // in package.json stay aligned, and that the Transparent Source Guarantee doc is present.
-const CANONICAL_LICENSE_ID = 'FSL-1.1-Apache-2.0';
-const CANONICAL_LICENSE_HEADER = 'Functional Source License, Version 1.1, Apache 2.0 Future License';
+const CANONICAL_LICENSE_ID = 'BUSL-1.1';
+const CANONICAL_LICENSE_HEADER = 'Business Source License 1.1';
 
 // Machine-identity PR authorship lives in mcp-protocols/github.md. After
 // Decision [2026-09-22-0001], CLAUDE.md/GEMINI.md only point at AGENTS.md, so

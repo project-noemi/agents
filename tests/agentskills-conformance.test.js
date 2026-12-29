@@ -38,7 +38,7 @@ test('frontmatter license claim is consistent with the repository LICENSE', () =
     // passing even if the emitted identifier drifted from the actual licence
     // (review finding on this PR) — the claim is verified, not asserted.
     const KNOWN_LICENSE_MARKERS = {
-        'FSL-1.1-Apache-2.0': /Functional Source License, Version 1\.1, Apache 2\.0/
+        'BUSL-1.1': /Business Source License 1\.1/
     };
     const licenseText = fs.readFileSync(path.join(repoRoot, 'LICENSE'), 'utf8').slice(0, 500);
     for (const file of builtFiles()) {

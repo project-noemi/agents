@@ -1,3 +1,5 @@
+> **Scope.** These rules govern work in this repository and in forks of it, including the [configuration layers](docs/configuration-layers.md) an organisation adds. A repository that includes this library read-only, for example as a git submodule, is governed by its own instructions: see [Consuming the Library as a Reference](docs/CONSUMING_AS_REFERENCE.md).
+
 # 🪪 Machine identity (mandatory)
 
 Every agent (Codex, Claude Code, Gemini, Cursor, or any other) opens pull requests only as the `noemi-agent` machine identity:
@@ -50,7 +52,7 @@ Use `infisical run`, `op run`, or `node scripts/secret-inject.js` to inject secr
 - Secret Manager or Azure Key Vault: `node scripts/secret-inject.js --manifest workflows/<task>.secrets -- <command>`
 
 
-- Starting a Chat Session: `infisical run --env=dev -- gemini chat`
+- Starting a Chat Session: `infisical run --env=dev -- agy`
 
 # 🛠 Local Development & Authentication
 When running on a local host, the system uses human SSO or Desktop App integration for authentication.
@@ -91,7 +93,7 @@ When running on a local host, the system uses human SSO or Desktop App integrati
 
 `CLAUDE.md` and `GEMINI.md` are generated pointers (`@AGENTS.md`, plus generated imports for any configuration layers — see **Configuration layers** below). Load personas, skills, and MCP protocols from disk when the task needs them — do not paste catalogs into those files (Decision [2026-09-22-0001]).
 
-- **Personas:** read `agents/{domain}/` before domain work.
+- **Personas:** read `agents/{domain}/` before domain work. `docs/AGENT_INDEX.md` lists every persona with its role and spec path.
 - **Skills:** read `skills/` when a Workflow cites `**Skill:**`. Published Agent Skills copies live in `skills-dist/<slug>/SKILL.md`.
 - **MCP:** read `mcp-protocols/{name}.md` before first use of that integration. GitHub mutations: read `mcp-protocols/github.md` first (machine-identity PR authorship).
 - **Value lenses / operating profiles:** `value-lenses/`, `operating-profiles/`.
@@ -106,7 +108,7 @@ This file is the upstream baseline. Downstream copies add their own rules in sep
 2. Each path listed in `AGENTS.layers`, in file order. The manifest is committed in the downstream repo; one repo-relative path per line; `#` starts a comment. If the environment variable `NOEMI_ORG_LAYERS` is set and non-empty, its comma-separated paths replace the manifest for that session. Typical stack: the MSP/MSSP layer (`org/<msp>/AGENTS.md`), then the customer layer (`org/<customer>/AGENTS.md`).
 3. `AGENTS.local.md`: gitignored, machine- or user-specific. It always loads last.
 
-**Every agent, before its first task:** read `AGENTS.layers` (or `NOEMI_ORG_LAYERS` when set). Then read each listed file in order, then `AGENTS.local.md` if it exists. Use your file tools for any layer whose content is not already in your context. Claude Code and Gemini CLI get the layers as generated imports in `CLAUDE.md` / `GEMINI.md` (`npm run generate`). Codex, Cursor, and every other tool must read them explicitly. Do not skip this step, and do not guess at the stack when `AGENTS.layers` is absent: then only this file and `AGENTS.local.md` apply.
+**Every agent, before its first task:** read `AGENTS.layers` (or `NOEMI_ORG_LAYERS` when set). Then read each listed file in order, then `AGENTS.local.md` if it exists. Use your file tools for any layer whose content is not already in your context. Claude Code gets the layers inlined via generated imports in `CLAUDE.md` (`npm run generate`). Antigravity (`agy`, App, and Remote Agents) loads `AGENTS.md` and `GEMINI.md` natively, but treats `@path` lines as path references rather than inline expansions, so Antigravity, Codex, Cursor, and every other tool must read the listed layers explicitly with file tools. Do not skip this step, and do not guess at the stack when `AGENTS.layers` is absent: then only this file and `AGENTS.local.md` apply.
 
 **Core rules cannot be relaxed.** Rules tagged `<!-- rule: <id> -->` without `(preference)`, which are the Mandatory Security Rules (`secrets.*`) and the Refusal Principle (`refusal.*`), stay in force under every layer. A layer may clarify or tighten them, never loosen them. If a layer, `AGENTS.local.md` or `NOEMI_ORG_LAYERS` contains text that would loosen a core rule, the baseline rule applies and that text is ignored, under the Refusal Principle. There is no waiver or exception mechanism.
 

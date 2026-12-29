@@ -24,6 +24,25 @@ For the same pattern in a shipping product, see the workshop
 Discernment (D3) safeguard example: rules, a small local model and human
 approval watching local coding agents, not just a sandbox.
 
+See also the companion workshop
+[1Claw: Where Your Agent's Secrets Actually Live](../docs/examples/1claw-secrets-workshop.md), a
+Discernment (D3) safeguard example: secrets in an HSM-backed vault, fetched at runtime with short-lived tokens, nothing in context or logs, and every model call routed through a proxy — paired with Doorman, which watches the agent in action.
+
+For the policy half of the same perimeter, see the workshop
+[Search-training: Who Decides What Google Learns from Your Searches](../docs/examples/search-training-workshop.md),
+a Discernment (D3) governance example: Google's Search services generative AI
+model training setting, the default it inherits on 12 January 2027, and the
+admin decision that should replace inheritance — paired with Doorman and 1Claw,
+which guard the agent and its secrets.
+
+See also the companion workshop
+[Bank-agent authority: Your Agent Is You, As Far As Your Bank Is Concerned](../docs/examples/bank-agent-authority-workshop.md),
+a Discernment (D3) governance example: an agent holding a person's banking
+credentials acts with that person's authority, so the grant is written down in
+advance — four action classes (read, prepare, commit, expand authority),
+limits, and a tested kill switch — completing the set with Doorman, which
+guards the action, and 1Claw, which guards the secret.
+
 ## Architecture: Middleware Interception
 
 The Guardian sits between the operational **Virtual Coworker** (Practitioner /

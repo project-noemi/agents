@@ -21,7 +21,7 @@
 # only be clarified or tightened; any attempt to relax one fails the audit.
 #
 # After editing AGENTS.layers, run `npm run generate` and commit CLAUDE.md and
-# GEMINI.md so Claude Code and Gemini CLI import the same stack.
+# GEMINI.md so Claude Code and Antigravity (`agy`) stay aligned on the same stack.
 
 # 1. MSP / MSSP layer: owned by the managing company, vendored read-only
 #    (see docs/configuration-layers.md, "How an MSP adds its layer").

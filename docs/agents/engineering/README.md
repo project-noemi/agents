@@ -17,3 +17,6 @@ This directory contains documentation for agents specialized in systems architec
   - Spec: `agents/engineering/issue-conductor.md`
   - Usage notes: [`issue-conductor/README.md`](issue-conductor/README.md)
   - Architecture: [`../../architecture/issue-coding-loop.md`](../../architecture/issue-coding-loop.md)
+- **Firmware Flash**: Builds, uploads (USB/OTA) and verifies ESP32 firmware after the owner's confirmation; keeps secrets out of chat and repo.
+  - Spec: `agents/engineering/firmware-flash.md`
+  - Usage notes: [`firmware-flash/README.md`](firmware-flash/README.md)

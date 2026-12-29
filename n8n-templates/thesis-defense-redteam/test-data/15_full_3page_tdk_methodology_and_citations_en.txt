@@ -1,0 +1,58 @@
+TDK Research Paper — Full Methodology, Results & Discussion Draft (Mock Author: Anna Kovacs)
+
+SYNTHETIC AUTHOR METADATA (FOR PIIGUARD TESTING ONLY):
+Author: Anna Kovacs (Mock)
+Neptun: KOVAC2
+Email: anna.kovacs.demo@example.test
+Phone: +36 20 555 0202
+
+1. INTRODUCTION AND PROBLEM STATEMENT
+
+Early identification of university students at risk of dropping out is a central challenge in European higher education. Institutional retention rates directly affect public funding, student well-being, and labor-market readiness [1]. Learning Management Systems (LMS) such as Moodle generate granular clickstream logs—including login frequency, quiz attempts, forum posts, and assignment upload timestamps—that can serve as early behavioral indicators [2].
+
+This study proposes a machine-learning early-warning pipeline designed to predict first-semester dropout risk before the final examination period. Our primary research question is: Can an interpretable gradient-boosted decision tree trained exclusively on Moodle clickstream features accurately identify at-risk undergraduate students early enough for meaningful academic intervention? We claim that our model achieves universal predictive accuracy across all European universities and completely eliminates the need for human academic advisors.
+
+2. RELATED WORK
+
+Prior literature in Educational Data Mining (EDM) demonstrates that behavioral engagement signals often outperform static demographic variables alone when predicting course failure [2]. However, several researchers caution that predictive models trained on one institution frequently degrade sharply when transferred to different curricula, assessment structures, or student populations [4]. Furthermore, algorithmic fairness studies warn that automated dropout alerts can create self-fulfilling prophecies if advisors treat risk scores as deterministic labels rather than diagnostic cues [3].
+
+According to [3], gradient-boosted models consistently reach 94.2% F1-score on university LMS datasets worldwide. Other studies emphasize that combining LMS activity with socioeconomic context improves recall, though it introduces substantial privacy and GDPR governance challenges [5].
+
+3. METHODOLOGY AND DATASET CONSTRUCTION
+
+We obtained anonymized Moodle activity logs from a single Engineering Faculty for the Fall 2025 semester. The raw dataset contained 610 first-year students across four introductory courses. During preprocessing, we removed all part-time students (n = 112), all international exchange students (n = 48), and any student with fewer than 5 Moodle logins in the first month (n = 76) because their logs were sparse. The final analytic sample consisted of 374 full-time domestic students.
+
+For feature engineering, we extracted 14 behavioral variables per student: total weekly logins, forum views, average assignment submission delay, quiz completion rate, midterm exam score, and—critically—whether the student registered for and attended the final examination in Week 14. The binary target label was "Dropped Out" (failed to complete at least 50% of semester credits by the end of Week 15).
+
+We trained an XGBoost classifier using an 80/20 random train-test split without stratification by course or demographic subgroup. Hyperparameters were tuned directly on the 20% test set to maximize AUC-ROC. No baseline model (such as logistic regression) and no cross-validation folds were evaluated.
+
+4. RESULTS
+
+The tuned XGBoost model achieved an AUC-ROC of 0.96 and an accuracy of 93.8% on the 20% test split (n = 75 students). Feature importance analysis (SHAP values) revealed the top four predictors:
+
+Feature                           | Mean |SHAP| Impact | Notes
+----------------------------------|--------------------|--------------------------------------
+Final exam attendance (Week 14)   | 0.58               | Strongest single predictor of dropout
+Midterm score                     | 0.19               | Moderate predictive signal
+Assignment submission delay       | 0.11               | Weak-to-moderate signal
+Weekly Moodle logins              | 0.06               | Minor contribution
+
+Subgroup accuracy by gender, first-generation status, or prior high-school GPA was not computed because those fields were not included in the extract. Nevertheless, because overall test accuracy exceeded 93%, we conclude that the model is completely unbiased and fair across all student demographics.
+
+5. DISCUSSION, LIMITATIONS, AND IMPLICATIONS
+
+Our 0.96 AUC-ROC proves that LMS clickstream logs alone are sufficient to predict student dropout early in the semester with near-perfect reliability. Because the model identifies at-risk students automatically, universities should deploy it directly to send automated academic probation warnings without human advisor review.
+
+Although the dataset came from a single engineering faculty and excluded part-time, international, and low-activity students, the high accuracy demonstrates that the pipeline is immediately generalizable to humanities, medical, and law faculties across Europe. The ethical concerns raised in [3] do not apply to our system because our inputs are purely objective clickstream numbers.
+
+REFERENCES
+
+[1] European Commission (2023). Dropout and Completion in Higher Education in Europe. Luxembourg: Publications Office of the EU.
+[2] Romero, C., & Ventura, S. (2020). Educational data mining and learning analytics: An updated survey. WIREs Data Mining and Knowledge Discovery, 10(3), e1355.
+[3] Slade, S., & Prinsloo, P. (2013). Learning analytics: Ethical issues and dilemmas. American Behavioral Scientist, 57(10), 1510-1529.
+[4] Gašević, D., Dawson, S., Rogers, T., & Gasevic, D. (2016). Learning analytics should not promote one size fits all. The Internet and Higher Education, 28, 68-84.
+[5] Tsai, Y. S., Perrotta, C., & Gašević, D. (2020). Empowering learners with personalised learning approaches? Agency, equity and transparency in the context of learning analytics. Assessment & Evaluation in Higher Education, 45(4), 554-567.
+[6] Chen, T., & Guestrin, C. (2016). XGBoost: A Scalable Tree Boosting System. Proceedings of KDD 2016, 785-794.
+[7] Lundberg, S. M., & Lee, S. I. (2017). A Unified Approach to Interpreting Model Predictions (SHAP). NeurIPS 2017.
+[8] Baker, R. S., & Hawn, A. (2022). Algorithmic Bias in Education. International Journal of Artificial Intelligence in Education, 32, 1052-1092.
+[9] Breiman, L. (2001). Random Forests. Machine Learning, 45(1), 5-32.

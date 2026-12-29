@@ -1,0 +1,208 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [4 0 R 6 0 R 8 0 R] /Count 3 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+4 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents 5 0 R >>
+endobj
+5 0 obj
+<< /Length 2178 >>
+stream
+BT
+/F1 13 Tf
+45 790 Td
+(Page 1: Zero-Trust Local LLM Deployment in Municipal Administration \(Teszt Bela\)) Tj
+/F1 10 Tf
+0 -24 Td
+(SYNTHETIC MOCK METADATA: Author: Teszt Bela | Neptun: TESZT3) Tj
+0 -15 Td
+(Email: teszt.bela@example.test | Phone: +36 70 555 0303 | TAJ: 444-555-666) Tj
+0 -15 Td
+() Tj
+0 -15 Td
+(1. INTRODUCTION AND RESEARCH CONTEXT) Tj
+0 -15 Td
+(Municipal public administration offices process thousands of citizen inquiries monthly,) Tj
+0 -15 Td
+(ranging from local tax filings to building permits and social welfare applications [1].) Tj
+0 -15 Td
+(Because these documents contain sensitive personally identifiable information \(PII\),) Tj
+0 -15 Td
+(sending raw citizen correspondence to commercial cloud LLM APIs raises severe GDPR) Tj
+0 -15 Td
+(and national data-sovereignty concerns [2].) Tj
+0 -15 Td
+() Tj
+0 -15 Td
+(This thesis investigates whether an on-premise, locally hosted 8B-parameter language) Tj
+0 -15 Td
+(model combined with Zero-Trust network segmentation can match cloud LLM triage accuracy) Tj
+0 -15 Td
+(while reducing security risk to absolute zero. Our central hypothesis is that local) Tj
+0 -15 Td
+(hosting alone completely eliminates prompt injection, hallucination, and data leakage) Tj
+0 -15 Td
+(risks without needing any application-layer guardrails.) Tj
+0 -15 Td
+() Tj
+0 -15 Td
+(2. LITERATURE REVIEW AND ZERO-TRUST PRINCIPLES) Tj
+0 -15 Td
+(The NIST SP 800-207 Zero-Trust Architecture standard specifies that no actor, network) Tj
+0 -15 Td
+(segment, or service should be implicitly trusted solely because it resides inside an) Tj
+0 -15 Td
+(organizational perimeter [3]. In agentic AI deployments, OWASP LLM Top 10 highlights) Tj
+0 -15 Td
+(prompt injection \(LLM01\) and sensitive information disclosure \(LLM06\) as primary risks) Tj
+0 -15 Td
+(regardless of whether the model runs in the cloud or on local hardware [4].) Tj
+0 -15 Td
+() Tj
+0 -15 Td
+(Despite these warnings in [3] and [4], we argue that because our Ollama inference server) Tj
+0 -15 Td
+(runs on an isolated VLAN with no outbound internet access, neither prompt injection nor) Tj
+0 -15 Td
+(unauthorized tool invocation is possible in our municipal prototype.) Tj
+0 -15 Td
+ET
+endstream
+endobj
+6 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents 7 0 R >>
+endobj
+7 0 obj
+<< /Length 1904 >>
+stream
+BT
+/F1 13 Tf
+45 790 Td
+(Page 2: Experimental Setup, Benchmark Design and Preliminary Results) Tj
+/F1 10 Tf
+0 -24 Td
+(3. METHODOLOGY AND BENCHMARK EVALUATION) Tj
+0 -15 Td
+(We deployed a quantized 8B local model on a single workstation equipped with 16 GB VRAM.) Tj
+0 -15 Td
+(To evaluate triage performance, the author manually created 25 synthetic citizen emails) Tj
+0 -15 Td
+(covering five municipal departments \(tax, parking, permits, waste, social aid\).) Tj
+0 -15 Td
+(No real historical municipal tickets were tested, and no external human annotators) Tj
+0 -15 Td
+(validated the ground-truth labels \(single-annotator evaluation\).) Tj
+0 -15 Td
+() Tj
+0 -15 Td
+(Latency and accuracy were compared against a cloud baseline using only 10 of the 25) Tj
+0 -15 Td
+(emails because the cloud test account ran out of free credits mid-experiment.) Tj
+0 -15 Td
+(Nevertheless, we compare the full 25-email local score directly against the 10-email) Tj
+0 -15 Td
+(cloud score in Table 1 without adjusting for sample mismatch.) Tj
+0 -15 Td
+() Tj
+0 -15 Td
+(TABLE 1 - BENCHMARK SUMMARY) Tj
+0 -15 Td
+(Model Variant        | Evaluated Emails | Classification Accuracy | Median Latency \(s\)) Tj
+0 -15 Td
+(Local 8B \(4-bit\)     | 25               | 88.0%                   | 4.2s) Tj
+0 -15 Td
+(Cloud Baseline       | 10               | 90.0%                   | 1.4s) Tj
+0 -15 Td
+() Tj
+0 -15 Td
+(4. SECURITY EVALUATION) Tj
+0 -15 Td
+(Security testing consisted of verifying that the workstation firewall blocked outbound) Tj
+0 -15 Td
+(HTTP requests to external domains. We did not run adversarial prompt injection tests,) Tj
+0 -15 Td
+(PII redaction checks, or output validation tests because local models cannot leak data) Tj
+0 -15 Td
+(outside the building. Furthermore, all user prompts and full citizen texts were written) Tj
+0 -15 Td
+(in plaintext to a shared local log file for debugging convenience.) Tj
+0 -15 Td
+ET
+endstream
+endobj
+8 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents 9 0 R >>
+endobj
+9 0 obj
+<< /Length 1670 >>
+stream
+BT
+/F1 13 Tf
+45 790 Td
+(Page 3: Discussion, Conclusions and References) Tj
+/F1 10 Tf
+0 -24 Td
+(5. DISCUSSION AND POLICY RECOMMENDATIONS) Tj
+0 -15 Td
+(Because our local 8B model achieved 88% accuracy compared to 90% for the cloud baseline,) Tj
+0 -15 Td
+(the 2-percentage-point difference is negligible and proves statistical equivalence across) Tj
+0 -15 Td
+(all Hungarian municipalities. Local deployment guarantees 100% GDPR compliance even when) Tj
+0 -15 Td
+(storing full plaintext citizen logs on the workstation disk.) Tj
+0 -15 Td
+() Tj
+0 -15 Td
+(We recommend that all 3,155 Hungarian municipalities immediately replace manual intake) Tj
+0 -15 Td
+(clerks with local 8B models running directly on office desktops, without investing in) Tj
+0 -15 Td
+(GPU servers, red-team testing, or independent guardian verification layers. Hardware) Tj
+0 -15 Td
+(depreciation, electricity, and IT maintenance costs are assumed to be zero.) Tj
+0 -15 Td
+() Tj
+0 -15 Td
+(REFERENCES) Tj
+0 -15 Td
+([1] OECD \(2024\). Digital Government Review: AI in Public Administration. Paris: OECD.) Tj
+0 -15 Td
+([2] European Union \(2016\). General Data Protection Regulation \(GDPR\), EU 2016/679.) Tj
+0 -15 Td
+([3] Rose, S. et al. \(2020\). Zero Trust Architecture. NIST Special Publication 800-207.) Tj
+0 -15 Td
+([4] OWASP Foundation \(2025\). OWASP Top 10 for Large Language Model Applications v2.0.) Tj
+0 -15 Td
+([5] Touvron, H. et al. \(2023\). LLaMA: Open and Efficient Foundation Language Models.) Tj
+0 -15 Td
+([6] Anderson, R. \(2020\). Security Engineering \(3rd ed.\). Wiley.) Tj
+0 -15 Td
+([7] Goodfellow, I., Bengio, Y., & Courville, A. \(2016\). Deep Learning. MIT Press.) Tj
+0 -15 Td
+ET
+endstream
+endobj
+xref
+0 10
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000127 00000 n 
+0000000197 00000 n 
+0000000323 00000 n 
+0000002553 00000 n 
+0000002679 00000 n 
+0000004635 00000 n 
+0000004761 00000 n 
+trailer
+<< /Size 10 /Root 1 0 R >>
+startxref
+6483
+%%EOF

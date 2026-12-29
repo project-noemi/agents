@@ -4,7 +4,7 @@ This guide exists because "Google Workspace integration" means different things 
 
 Project NoeMI currently supports three distinct patterns:
 
-1. Gemini CLI using the Google Workspace extension
+1. Antigravity CLI (`agy`) using Workspace plugins or local `gws`
 2. generic or self-hosted Google Workspace MCP servers using `GOOGLE_*` environment variables
 3. n8n workflows using built-in Google nodes plus a separate Gemini credential
 
@@ -14,8 +14,8 @@ Do not mix these up. They are the main source of failed first implementations.
 
 | Runtime surface | Use this when | Credential model | Where credentials live | Common gotcha |
 |---|---|---|---|---|
-| Gemini CLI + Workspace extension | Human-led terminal work | Google account login via the extension | Gemini CLI extension auth state | Setting `GOOGLE_CLIENT_ID` does not configure this path |
-| Generic Google Workspace MCP server | Custom or self-hosted MCP server runtime | OAuth client + refresh token or service account | Vault-injected `GOOGLE_*` env vars | Works for your MCP server, but not automatically for Gemini CLI or n8n |
+| Antigravity CLI (`agy`) + Workspace plugin / `gws` | Human-led terminal work | Google account login via `agy` plugin or `gws` | Antigravity keyring / `gws` local auth state | Setting `GOOGLE_CLIENT_ID` does not configure this path |
+| Generic Google Workspace MCP server | Custom or self-hosted MCP server runtime | OAuth client + refresh token or service account | Vault-injected `GOOGLE_*` env vars | Works for your MCP server, but not automatically for `agy` plugins or n8n |
 | n8n Gmail / Docs / Drive / Sheets nodes | Repeatable workflow automation | n8n Google credential(s) | n8n credential store | n8n API key does not configure these nodes |
 | n8n Google Gemini node | Gemini in an n8n workflow | n8n Gemini API credential | n8n credential store | Gemini credential is separate from Gmail/Docs/Drive credentials |
 | n8n API access | Workflow management through API | n8n API key | Vault + runtime env vars | Public API availability depends on your n8n plan/setup |
@@ -47,19 +47,19 @@ Use this shortcut:
 - optional Gmail credential
 - Google Gemini credential if the flow uses AI classification or generation
 
-### Gemini CLI Workspace exploration
+### Antigravity CLI (`agy`) Workspace exploration
 
-- Gemini CLI Workspace extension login only
+- Antigravity CLI (`agy`) account login plus Workspace plugin or `gws` auth only
 
 ## Troubleshooting
 
-### "Gemini CLI can access Drive, but n8n cannot"
+### "Antigravity CLI can access Drive, but n8n cannot"
 
-These are different auth surfaces. Your Gemini CLI Workspace extension login does not configure n8n credentials.
+These are different auth surfaces. Your Antigravity plugin or `gws` login does not configure n8n credentials.
 
-### "My `GOOGLE_CLIENT_ID` and `GOOGLE_REFRESH_TOKEN` are set, but Gemini CLI still can't use Gmail"
+### "My `GOOGLE_CLIENT_ID` and `GOOGLE_REFRESH_TOKEN` are set, but Antigravity CLI still can't use Gmail"
 
-Those variables are for a generic MCP server path. Gemini CLI's Workspace extension uses its own auth flow.
+Those variables are for a generic MCP server path. Antigravity plugins and `gws` use their own auth flows.
 
 ### "The n8n Gmail node says 'Forbidden - perhaps check your credentials?'"
 
@@ -93,7 +93,7 @@ Gmail is stricter. If you are automating mailbox access with a service account, 
 
 For most first implementations:
 
-1. prove the Google surface manually in Gemini CLI
+1. prove the Google surface manually in Antigravity CLI (`agy`) or `gws`
 2. move one narrow use case into n8n
 3. keep the last mutating action human-reviewed
 4. only then expand the workflow surface

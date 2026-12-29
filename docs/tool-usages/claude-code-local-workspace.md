@@ -110,6 +110,8 @@ The Grok side of the same rule is in [`grok-build-claude-code.md`](grok-build-cl
 
 ## Recommended Next Docs
 
+- [`claude-duet.md`](claude-duet.md)
+- [`t3-code-orchestrator.md`](t3-code-orchestrator.md)
 - [`grok-build-claude-code.md`](grok-build-claude-code.md)
 - [`agentic-local-workspaces.md`](agentic-local-workspaces.md)
 - [`openai-codex-local-workspace.md`](openai-codex-local-workspace.md)

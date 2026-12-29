@@ -3,7 +3,9 @@
 const fs = require('fs');
 const path = require('path');
 const {
+    AGENT_INDEX_DOC,
     CONTEXT_POINTER,
+    buildAgentIndexDocument,
     buildSkillsDist,
     discoverAgents,
     parseCliArgs,
@@ -185,6 +187,14 @@ function run() {
         if (!generate(target, contextContent)) {
             success = false;
         }
+    }
+
+    try {
+        fs.writeFileSync(path.join(repoRoot, AGENT_INDEX_DOC), buildAgentIndexDocument(agents));
+        console.log(`Successfully generated ${AGENT_INDEX_DOC}`);
+    } catch (error) {
+        console.error(`Error generating ${AGENT_INDEX_DOC}: ${error.message}`);
+        success = false;
     }
 
     try {

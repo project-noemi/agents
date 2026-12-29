@@ -14,12 +14,12 @@ This is a **vendor-surface mapping**. It does not add Grok as a required beginne
 
 ## What This Path Is Not
 
-- not a replacement for n8n, Gemini CLI, Claude Code, Codex, or Grok Build as orchestrators
+- not a replacement for n8n, Antigravity CLI (`agy`), Claude Code, Codex, or Grok Build as orchestrators
 - not the beginner local-client path — that is [`grok-build-local-workspace.md`](grok-build-local-workspace.md) and [`../examples/zero-to-first-agent.md`](../examples/zero-to-first-agent.md)
 - not a generated context file and not a public marketplace of one-click NoéMI agents
 - not an excuse to paste vault secrets, OAuth tokens, or tenant data into agent instructions
 
-For local, repository-adjacent Grok work (the analogue of Claude Code / Gemini CLI / Codex), use **Grok Build**. That is a different surface from grok.com Custom Agents. Install and operate it from [`grok-build-local-workspace.md`](grok-build-local-workspace.md).
+For local, repository-adjacent Grok work (the analogue of Claude Code / Antigravity CLI / Codex), use **Grok Build**. That is a different surface from grok.com Custom Agents. Install and operate it from [`grok-build-local-workspace.md`](grok-build-local-workspace.md).
 
 ## Feature Map
 
@@ -29,7 +29,7 @@ For local, repository-adjacent Grok work (the analogue of Claude Code / Gemini C
 | Persistent files + project instructions | Projects | Gem files / Gem instructions | **Projects / Workspaces** |
 | Reusable workflow remembered across chats | GPT instructions / Actions | Gem instructions | **Skills** |
 | Account-wide defaults | Custom instructions | Saved info / instructions | **Custom Instructions** |
-| Always-on teammate with its own computer | (no direct equivalent on a standard plan) | (no direct equivalent) | **Grok Bot** (limited tiers) |
+| Always-on teammate with its own computer | (no direct equivalent on a standard plan) | **Antigravity Remote Agents** (personal plans; eligible Workspace plans with admin opt-in) | **Grok Bot** (limited tiers); Anthropic equivalent: **Claude Duet** |
 
 ## Custom Agents ("Your Agents")
 
@@ -120,7 +120,9 @@ The same options appear in the apps; web is currently the most complete for Proj
 ## Related Docs
 
 - [`grok-build-local-workspace.md`](grok-build-local-workspace.md) — Grok Build CLI / TUI install and local workspace
-- [`agentic-local-workspaces.md`](agentic-local-workspaces.md) — Gemini CLI, Claude Code, Codex, and Grok Build as local workspaces
+- [`agentic-local-workspaces.md`](agentic-local-workspaces.md) — Antigravity CLI, Claude Code, Codex, and Grok Build as local workspaces
+- [`claude-duet.md`](claude-duet.md) — Anthropic's always-on cloud assistant (Grok Bot analogue for Claude Team)
+- [`antigravity-remote-agents.md`](antigravity-remote-agents.md) — Google's cloud Remote Agents, Automations, and Swarms
 - [`../AGENT_TEMPLATE.md`](../AGENT_TEMPLATE.md) — canonical persona sections to copy
 - [`../PROJECT_REFERENCE.md`](../PROJECT_REFERENCE.md) — stack table (Gems and this Grok mapping)
 - [`orchestrator-runtime-contract.md`](orchestrator-runtime-contract.md) — what any external executor, including Grok Bot, must enforce

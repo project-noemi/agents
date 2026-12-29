@@ -35,6 +35,14 @@ model training setting, the default it inherits on 12 January 2027, and the
 admin decision that should replace inheritance — paired with Doorman and 1Claw,
 which guard the agent and its secrets.
 
+See also the companion workshop
+[Bank-agent authority: Your Agent Is You, As Far As Your Bank Is Concerned](../docs/examples/bank-agent-authority-workshop.md),
+a Discernment (D3) governance example: an agent holding a person's banking
+credentials acts with that person's authority, so the grant is written down in
+advance — four action classes (read, prepare, commit, expand authority),
+limits, and a tested kill switch — completing the set with Doorman, which
+guards the action, and 1Claw, which guards the secret.
+
 ## Architecture: Middleware Interception
 
 The Guardian sits between the operational **Virtual Coworker** (Practitioner /

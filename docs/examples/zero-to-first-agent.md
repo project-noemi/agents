@@ -234,6 +234,8 @@ Keep the initial pilot inside these boundaries:
 - one department before the whole company
 - one clear success metric before broad rollout
 
+When your admin is ready to connect Gmail or Calendar, start with [Google Workspace MCP Setup](../mcp-setup/google-workspace.md). It uses the access path Google requires for external AI agents from 1 February 2027.
+
 ## What To Learn Next
 
 After this first win, follow this order:

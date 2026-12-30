@@ -1,5 +1,7 @@
 # GWS CLI Machine Setup
 
+> **Before 1 February 2027:** `gws` is a community project that calls the Workspace REST APIs. It is not the official Google Workspace CLI. From that date Google requires external AI agents to use its hosted Workspace MCP servers or the official CLI, `gwscli`. For new agent setups, start with [`gwscli`](google-workspace-agentic-clients.md#shared-local-foundation-gwscli).
+
 This is the **beginner-proof machine setup guide** for `gws`, the Google Workspace CLI from [`googleworkspace/cli`](https://github.com/googleworkspace/cli).
 
 Use this guide when your goal is:

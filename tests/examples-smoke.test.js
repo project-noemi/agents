@@ -221,7 +221,7 @@ test('Google Workspace docs separate Antigravity CLI, generic MCP, and n8n setup
     assert.match(genericGoogleSetup, /generic Google Workspace MCP server pattern/i);
     assert.match(genericGoogleSetup, /Antigravity CLI \(`agy`\) with Workspace plugins or `gws`/i);
     assert.match(genericGoogleSetup, /n8n Google Workspace nodes/i);
-    assert.match(clientGuide, /Shared Local Foundation: `gws`/);
+    assert.match(clientGuide, /Shared Local Foundation: `gwscli`/);
     assert.match(clientGuide, /gws-cli-machine-setup\.md/);
     assert.match(matrix, /Antigravity CLI \(`agy`\) \+ Workspace plugin \/ `gws`/);
     assert.match(matrix, /n8n Gmail \/ Docs \/ Drive \/ Sheets nodes/);

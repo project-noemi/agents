@@ -2,8 +2,8 @@
 
 This guide explains how to connect Google Workspace to the main local agentic clients used in Project NoeMI:
 
-- Gemini CLI
-- Antigravity, Google's IDE-style Gemini workspace layer
+- Antigravity CLI (`agy`, Google's successor to Gemini CLI)
+- Antigravity App and IDE extensions
 - OpenAI Codex
 - Claude Code app
 - Claude Code CLI
@@ -11,7 +11,7 @@ This guide explains how to connect Google Workspace to the main local agentic cl
 
 The important point is that **Google Workspace does not look the same in every client**.
 
-If you want the most beginner-proof **single-machine** path first, start with [`gws-cli-machine-setup.md`](gws-cli-machine-setup.md). That gives Gemini CLI, Claude Code, Codex, and Grok Build one shared local Google Workspace command surface before you decide whether you also need MCP or n8n.
+If you want the most beginner-proof **single-machine** path first, start with [`gws-cli-machine-setup.md`](gws-cli-machine-setup.md). That gives Antigravity CLI, Claude Code, Codex, and Grok Build one shared local Google Workspace command surface before you decide whether you also need MCP or n8n.
 
 ## Shared Local Foundation: `gws`
 
@@ -28,8 +28,8 @@ This avoids making a beginner debug three different Google auth stories at once.
 
 | Client | Preferred Path | Why |
 |------|----------------|-----|
-| Gemini CLI | `gws` + Gemini extension for local-machine use; official Workspace extension if you only care about Gemini | `gws` is the best shared desktop foundation, while the official Workspace extension remains a strong Gemini-only path |
-| Antigravity | Follow the same Google account and Gemini setup discipline as Gemini CLI | Treat Gemini CLI as the setup anchor |
+| Antigravity CLI (`agy`) | `gws` + Antigravity plugin for local-machine use; Workspace plugin for direct Google-only workflows | `gws` is the best shared desktop foundation, and `agy plugin import gemini` migrates any older Gemini CLI extension |
+| Antigravity App | Shares `~/.gemini/config/` and `.agents/` with `agy` | Treat `agy` as the setup anchor; note that cloud Remote Agents on Workspace work accounts cannot use OAuth Workspace plugins |
 | OpenAI Codex | `gws` on the local machine first; MCP when you need a managed transport layer | Beginner-friendly first, then team-grade if needed |
 | Claude Code app | `gws` on the local machine first; MCP when you need project- or team-scoped transport | Easier initial setup, then more structure later |
 | Claude Code CLI | `gws` on the local machine first; MCP when you need explicit transport control | Keeps the first setup simpler |
@@ -52,26 +52,28 @@ Unsafe pattern:
 - storing `GOOGLE_CLIENT_SECRET` directly in a local config file
 - hardcoding bearer tokens in headers that get saved to disk
 
-## Gemini CLI
+## Antigravity CLI (`agy`)
 
 For the shared-machine `gws` path:
 
 ```bash
 gws auth setup
-gemini extensions install https://github.com/googleworkspace/cli
-gemini
+agy plugin install https://github.com/googleworkspace/cli
+agy
 ```
 
 If you want the step-by-step machine guide, use [`gws-cli-machine-setup.md`](gws-cli-machine-setup.md).
 
-For direct Google Workspace access, use the official Workspace extension:
+For direct Google Workspace access via plugin (or migrating a legacy Gemini CLI extension):
 
 ```bash
-gemini extensions install https://github.com/gemini-cli-extensions/workspace
-gemini
+agy plugin install https://github.com/gemini-cli-extensions/workspace
+# or convert existing Gemini CLI extensions:
+agy plugin import gemini
+agy
 ```
 
-Then complete the normal Google sign-in flow.
+Then complete the normal Google sign-in flow (`agy login`).
 
 Use this path when you want:
 
@@ -80,23 +82,30 @@ Use this path when you want:
 - Gmail and Calendar assistance
 - human-led local work
 
-If you need a **custom** Google Workspace MCP server instead of the official extension:
+If you need a **custom** Google Workspace MCP server instead of a plugin, add it to `~/.gemini/config/mcp_config.json` (global) or `.agents/mcp_config.json` (workspace) using the Fetch-on-Demand wrapper command:
 
-```bash
-gemini mcp add googleWorkspace -- op run --env-file=.env.template -- node path/to/google-workspace-mcp.js
+```json
+{
+  "mcpServers": {
+    "googleWorkspace": {
+      "command": "op",
+      "args": ["run", "--env-file=.env.template", "--", "node", "path/to/google-workspace-mcp.js"]
+    }
+  }
+}
 ```
 
-## Antigravity
+## Antigravity App
 
-Treat Antigravity as the visual Google workspace layer on top of Gemini habits.
+Treat the Antigravity App as the visual Google workspace layer on top of `agy` habits. Both share `~/.gemini/config/` and `.agents/`.
 
 Recommended pattern:
 
-1. Validate the Google connection in Gemini CLI first.
-2. Confirm the correct Workspace account is in use.
-3. Reuse the same extension and MCP discipline when working in Antigravity.
+1. Validate the Google connection in Antigravity CLI (`agy`) first.
+2. Confirm the correct Workspace account is in use (`agy login --status`).
+3. Reuse the same plugin and `mcp_config.json` discipline when working in the Antigravity App.
 
-That reduces the chance that a builder trusts a visual surface whose underlying auth state they do not actually understand.
+For cloud execution, see [`../tool-usages/antigravity-remote-agents.md`](../tool-usages/antigravity-remote-agents.md) (on Workspace work accounts, Remote Agents do not support OAuth Gmail/Drive/Calendar plugins).
 
 ## OpenAI Codex
 
@@ -169,8 +178,8 @@ Install the CLI from [`../tool-usages/grok-build-local-workspace.md`](../tool-us
 ## Recommended Order
 
 1. [`gws-cli-machine-setup.md`](gws-cli-machine-setup.md) for the shared local Google Workspace foundation
-2. Gemini CLI when Google Workspace is your main daily surface
-3. Antigravity for a more visual Google-side workflow
+2. Antigravity CLI (`agy`) when Google Workspace is your main daily surface
+3. Antigravity App for a more visual Google-side workflow
 4. Codex, Claude Code, or Grok Build when Google must be one tool among several governed integrations
 5. MCP when you need a more managed, reusable transport layer than local shell usage
 

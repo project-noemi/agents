@@ -1,5 +1,5 @@
-param(
-    [ValidateSet("builder", "gemini", "claude", "codex", "grok", "docker", "n8n")]
+﻿param(
+    [ValidateSet("builder", "antigravity", "gemini", "claude", "codex", "grok", "docker", "n8n")]
     [string]$Mode = "builder"
 )
 
@@ -26,7 +26,7 @@ function Note-Tool($Name, $Command) {
 function Check-AnyLocalClient {
     $clients = @()
 
-    if (Get-Command gemini -ErrorAction SilentlyContinue) { $clients += "gemini" }
+    if (Get-Command agy -ErrorAction SilentlyContinue) { $clients += "agy" }
     if (Get-Command claude -ErrorAction SilentlyContinue) { $clients += "claude" }
     if (Get-Command codex -ErrorAction SilentlyContinue) { $clients += "codex" }
     if (Get-Command grok -ErrorAction SilentlyContinue) { $clients += "grok" }
@@ -36,8 +36,14 @@ function Check-AnyLocalClient {
         return $true
     }
 
+    if (Get-Command gemini -ErrorAction SilentlyContinue) {
+        Write-Host "⚠️  Found legacy 'gemini' binary. Google transitioned Gemini CLI to Antigravity CLI (agy)." -ForegroundColor Yellow
+        Write-Host "   Install agy: irm https://antigravity.google/cli/install.ps1 | iex" -ForegroundColor Yellow
+        return $true
+    }
+
     Write-Host "❌ No supported local AI client found." -ForegroundColor Red
-    Write-Host "   Install at least one of: Gemini CLI, Claude Code CLI, OpenAI Codex, or Grok Build." -ForegroundColor Yellow
+    Write-Host "   Install at least one of: Antigravity CLI (agy), Claude Code CLI, OpenAI Codex, or Grok Build." -ForegroundColor Yellow
     return $false
 }
 
@@ -58,8 +64,13 @@ switch ($Mode) {
         if (-not (Check-AnyLocalClient)) { $allGood = $false }
         Note-Tool "Docker" "docker"
     }
+    "antigravity" {
+        if (-not (Check-Tool "Antigravity CLI (agy)" "agy")) { $allGood = $false }
+        Note-Tool "Docker" "docker"
+    }
     "gemini" {
-        if (-not (Check-Tool "Gemini CLI" "gemini")) { $allGood = $false }
+        Write-Host "ℹ️  'gemini' mode is a compatibility alias for 'antigravity' (Google transitioned Gemini CLI to Antigravity CLI 'agy')." -ForegroundColor Cyan
+        if (-not (Check-Tool "Antigravity CLI (agy)" "agy")) { $allGood = $false }
         Note-Tool "Docker" "docker"
     }
     "claude" {
@@ -76,14 +87,14 @@ switch ($Mode) {
     }
     "docker" {
         if (-not (Check-Tool "Docker" "docker")) { $allGood = $false }
-        Note-Tool "Gemini CLI" "gemini"
+        Note-Tool "Antigravity CLI (agy)" "agy"
         Note-Tool "Claude Code CLI" "claude"
         Note-Tool "OpenAI Codex CLI" "codex"
         Note-Tool "Grok Build CLI" "grok"
     }
     "n8n" {
         Note-Tool "Docker" "docker"
-        Note-Tool "Gemini CLI" "gemini"
+        Note-Tool "Antigravity CLI (agy)" "agy"
         Note-Tool "Claude Code CLI" "claude"
         Note-Tool "OpenAI Codex CLI" "codex"
         Note-Tool "Grok Build CLI" "grok"
@@ -174,6 +185,9 @@ Write-Host "`n🧭 Recommended next step for $Mode mode:" -ForegroundColor Cyan
 switch ($Mode) {
     "builder" {
         Write-Host "   Read docs/examples/zero-to-first-agent.md and prove one safe local task first." -ForegroundColor White
+    }
+    "antigravity" {
+        Write-Host "   Generate context with node scripts/generate_all.js and run one read-only local task first." -ForegroundColor White
     }
     "gemini" {
         Write-Host "   Generate context with node scripts/generate_all.js and run one read-only local task first." -ForegroundColor White

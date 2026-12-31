@@ -65,6 +65,9 @@ jobs:
       - name: Run repository audit
         run: npm run audit
 
+      - name: Validate AI Glossary schemas and entries
+        run: npm run validate:glossary
+
       - name: Lint JavaScript and TypeScript (Biome)
         run: npm run lint
 

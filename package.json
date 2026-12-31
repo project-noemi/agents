@@ -23,7 +23,8 @@
     "test:sync": "bash scripts/test-sync-upstream.sh",
     "test:update-fixtures": "node scripts/update-golden-fixtures.js",
     "test:skill-utility": "node --test --test-concurrency=1 tests/skill-utility-eval.test.js",
-    "validate": "npm run audit && npm run lint && npm test",
+    "validate": "npm run audit && npm run validate:glossary && npm run lint && npm test",
+    "validate:glossary": "node scripts/validate-glossary.mjs",
     "validate:full": "npm run validate && npm run test:sync && npm run test:e2e"
   },
   "devDependencies": {

@@ -147,6 +147,7 @@ The reviewer halts and escalates to human review when a diff touches:
 - `docs/MACHINE_IDENTITY.md` (the identity register)
 - this document
 - `scripts/review-pr.js` and `scripts/calibration-watch.js`
+- `scripts/review-head-context.js` (which unchanged source the reviewer sees)
 - `scripts/review-gate-checks.js`, `scripts/ai-review-stage-gate.js`, `scripts/ai-review-trigger.js`, and `scripts/ai-review-reconcile.js`
 - `scripts/model-config.js` and `scripts/model-chat.js` (the model route and the chat call every gate uses)
 - `agents/coding/sentinel/core.md` and `agents/coding/sentinel/compliance.md`
@@ -229,6 +230,43 @@ lowering the `pro` review floor:
   should use their own LiteLLM virtual key and team budget rather than sharing
   the fleet service-account key, so one sprint cannot exhaust the shared team
   cap for other organizations.
+
+### Head source context (what the reviewer sees besides the diff)
+
+Decision [2027-01-01-0001]. A diff shows changed lines and about three lines
+around them. Code between two hunks is invisible, and the reviewer used to
+report such code as missing (project-noemi/website#734). Each review therefore
+also receives the source of the modified files at the reviewed commit, with
+line numbers, in a `<head_source>` block after the diff.
+
+- **What is included:** a modified file is shown whole when it is at most
+  30,000 characters. A larger file is shown as the 40 lines around each hunk,
+  with the skipped line ranges named.
+- **What is not included:** new files (the diff already holds all of them),
+  deleted files, files renamed without changes, binary files, submodules, files
+  over GitHub's 1 MB limit, and files that could not be read.
+- **Credentials:** a file whose path usually holds credentials (`.env`, `*.pem`,
+  `*.key`, and similar) is never read. A file whose text matches a credential
+  pattern in `coding-loop/scan.js` is withheld whole. This covers only the added
+  source: the diff is sent as before.
+- **Budget:** at most `120,000` characters (`AI_REVIEW_MAX_CONTEXT_CHARS`; `0`
+  turns it off) and 60 files. Source uses what the diff leaves of the total diff
+  cap, but always gets at least `60,000` characters, because large diffs hide the
+  most. Diff and source together are therefore at most `460,000` characters with
+  the default caps, which keeps the prompt below the `>200K` token pricing tier.
+  Smaller files are included first.
+- **API errors:** an error never fails the review. The file is listed as
+  unavailable, and after any error other than a 404 no more files are read.
+- **Absence rule:** the prompt says that a line missing from the diff is not
+  evidence that the file lacks it. The reviewer must check `<head_source>`, and
+  where the source is not shown it may report only a `low` note that the point
+  could not be checked. Defects that are visible keep their normal severity.
+- **Coverage is stated:** the review comment says how many modified files had
+  source supplied, why others did not, and how many files had their diff left
+  out for size.
+
+Source code is untrusted in the same way as the diff. It sits inside the same
+security boundary, and the reviewer still never checks out the pull request.
 
 ## Where the human sits
 

@@ -1,5 +1,7 @@
 # Antigravity CLI (`agy`) + Google Workspace Quickstart
 
+> **Before 1 February 2027:** the `gws` CLI and the Workspace plugin in this guide are not the access paths Google names for agents. From that date Google requires external AI agents to use its hosted Workspace MCP servers or the official CLI, `gwscli`. For new agent setups, start with [`gwscli` or a Google-hosted MCP server](../mcp-setup/google-workspace-agentic-clients.md#antigravity-cli-agy).
+
 > **Transition note:** Google transitioned Gemini CLI to **Antigravity CLI (`agy`)** in May 2026 and retired Gemini CLI for AI Pro/Ultra and free accounts in June 2026. This filename is kept for link stability; use `agy` for all new setups and `agy plugin import gemini` if you are migrating an older Gemini CLI extension.
 
 This is the supported path for a human using Antigravity CLI (`agy`) directly with Google Workspace.

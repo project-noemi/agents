@@ -78,7 +78,7 @@ test('artifact shape: provenance, license, mandates, and a single H1', () => {
         assert.match(c, /^---\nname: [a-z0-9-]+\ndescription: "/, `${file.slug}: frontmatter`);
         assert.match(c, /Use when the task matches this skill's Purpose and Inputs/, `${file.slug}: description says when`);
         assert.match(c, /Generated file — do not edit/, `${file.slug}: provenance`);
-        assert.match(c, /FSL-1\.1-Apache-2\.0/, `${file.slug}: license marker`);
+        assert.match(c, /BUSL-1\.1/, `${file.slug}: license marker`);
         assert.match(c, /## Global Mandates/, `${file.slug}: mandates pointer`);
         assert.match(c, /references\/mandates\.md/, `${file.slug}: progressive disclosure`);
         const h1s = c.match(/^# /gm) || [];
@@ -150,7 +150,7 @@ test('license drift fails generation instead of stamping a stale identifier', ()
         );
         // And with the real identifier present, the same fixture builds.
         fs.writeFileSync(path.join(tmp, 'LICENSE'),
-            '# Functional Source License, Version 1.1, Apache 2.0 Future License\n');
+            '# Business Source License 1.1\n\n**SPDX-License-Identifier:** `BUSL-1.1`\n');
         const { files } = buildSkillsDist({
             skillsDir: path.join(tmp, 'skills'),
             agentsMdPath: path.join(tmp, 'AGENTS.md'),

@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "description": "Sprint 1 starter: parse and validate NoéMI Markdown personas, run a mock provider.",
-  "license": "FSL-1.1-Apache-2.0",
+  "license": "BUSL-1.1",
   "type": "module",
   "engines": {
     "node": ">=24"

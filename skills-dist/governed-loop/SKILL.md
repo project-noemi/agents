@@ -1,7 +1,7 @@
 ---
 name: governed-loop
 description: "Run an agent loop that is aligned to a standing mission without becoming ungovernable: every iteration has a machine-checkable done-condition, a bounded budget, an escalation path, and an audit trail, and the loop's own outputs can never re-enter it as inputs. Use when the task matches this skill's Purpose and Inputs."
-license: FSL-1.1-Apache-2.0
+license: BUSL-1.1
 metadata:
   author: project-noemi
   governance: "NoéMI 4D"
@@ -14,8 +14,8 @@ metadata:
 > **Generated file — do not edit.** Built from [`skills/orchestration/governed-loop.md`](https://github.com/project-noemi/agents/blob/main/skills/orchestration/governed-loop.md)
 > in [project-noemi/agents](https://github.com/project-noemi/agents) by `node scripts/generate_all.js`.
 >
-> **License:** Functional Source License, Version 1.1, Apache 2.0 Future
-> License (FSL-1.1-Apache-2.0) — see [LICENSE](https://github.com/project-noemi/agents/blob/main/LICENSE)
+> **License:** Business Source License 1.1 (Apache 2.0 Change License,
+> 6-month Change Date, BUSL-1.1) — see [LICENSE](https://github.com/project-noemi/agents/blob/main/LICENSE)
 > before redistribution or commercial use.
 
 # Governed Loop — Orchestration Skill

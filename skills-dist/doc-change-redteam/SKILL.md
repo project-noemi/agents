@@ -1,7 +1,7 @@
 ---
 name: doc-change-redteam
 description: "Gate every documentation edit the Doc persona proposes for `REQUIREMENTS.md`, `AGENTS.md`, and `DECISION_LOG.md` behind the same two-checkpoint shape the issue-coding loop uses for code: a structural evidence check, then a Gemini Pro red-team of the change set, cycling until accepted or the limit is hit. Use when the task matches this skill's Purpose and Inputs."
-license: FSL-1.1-Apache-2.0
+license: BUSL-1.1
 metadata:
   author: project-noemi
   governance: "NoéMI 4D"
@@ -14,8 +14,8 @@ metadata:
 > **Generated file — do not edit.** Built from [`skills/orchestration/doc-change-redteam.md`](https://github.com/project-noemi/agents/blob/main/skills/orchestration/doc-change-redteam.md)
 > in [project-noemi/agents](https://github.com/project-noemi/agents) by `node scripts/generate_all.js`.
 >
-> **License:** Functional Source License, Version 1.1, Apache 2.0 Future
-> License (FSL-1.1-Apache-2.0) — see [LICENSE](https://github.com/project-noemi/agents/blob/main/LICENSE)
+> **License:** Business Source License 1.1 (Apache 2.0 Change License,
+> 6-month Change Date, BUSL-1.1) — see [LICENSE](https://github.com/project-noemi/agents/blob/main/LICENSE)
 > before redistribution or commercial use.
 
 # Doc Change Red-Team — Orchestration Skill

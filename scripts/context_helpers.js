@@ -581,14 +581,14 @@ const SKILL_DIST_REPO_URL = 'https://github.com/project-noemi/agents';
 const SKILL_DIST_REF = 'main';
 // SPDX identifier stamped into artifact frontmatter (agentskills.io `license`
 // field) and interpolated into the provenance blockquote.
-const SKILL_DIST_LICENSE = 'FSL-1.1-Apache-2.0';
+const SKILL_DIST_LICENSE = 'BUSL-1.1';
 // Prose marker that must appear at the top of LICENSE for each identifier the
 // catalogue may stamp. buildSkillsDist refuses to build when the current
 // identifier has no registered marker, or when the marker is absent from the
 // LICENSE text — structurally coupling the frontmatter claim to the licence
 // on disk so the two cannot drift apart.
 const SKILL_DIST_LICENSE_MARKERS = {
-    'FSL-1.1-Apache-2.0': /Functional Source License, Version 1\.1, Apache 2\.0/
+    'BUSL-1.1': /Business Source License 1\.1/
 };
 
 /** AGENTS.md sections that travel with every published skill. A foreign
@@ -711,8 +711,8 @@ function buildSkillDistFile({ slug, content, sourceRelPath, mandateSections }) {
         `> **Generated file — do not edit.** Built from [\`${sourceRelPath.split(path.sep).join('/')}\`](${sourceUrl})`,
         `> in [project-noemi/agents](${SKILL_DIST_REPO_URL}) by \`node scripts/generate_all.js\`.`,
         '>',
-        '> **License:** Functional Source License, Version 1.1, Apache 2.0 Future',
-        `> License (${SKILL_DIST_LICENSE}) — see [LICENSE](${SKILL_DIST_REPO_URL}/blob/${SKILL_DIST_REF}/LICENSE)`,
+        '> **License:** Business Source License 1.1 (Apache 2.0 Change License,',
+        `> 6-month Change Date, ${SKILL_DIST_LICENSE}) — see [LICENSE](${SKILL_DIST_REPO_URL}/blob/${SKILL_DIST_REF}/LICENSE)`,
         '> before redistribution or commercial use.',
         '',
         `# ${title}`,

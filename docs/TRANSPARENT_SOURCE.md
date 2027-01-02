@@ -8,7 +8,7 @@ queries:
 
 # The NoéMI Transparent Source Guarantee
 
-Project NoéMI is distributed as **Fair Source** software. The code is legally governed by the Functional Source License ([FSL-1.1-Apache-2.0](../LICENSE)), which allows anyone to read, use, modify, and redistribute it, with a temporary two-year restriction on offering a competing commercial NoéMI-as-a-service. Each published version automatically converts to the Apache 2.0 open-source license two years after its publication date; tagged GitHub releases are the canonical published versions for that timeline.
+Project NoéMI is distributed as source-available software under the Business Source License 1.1 ([BUSL-1.1](../LICENSE), Licensor: TheNewPush, LLC), which allows anyone to read, use, modify, and redistribute it for internal business and non-competing purposes, with a temporary **six-month** restriction on offering a competing commercial NoéMI-as-a-service. Each published version automatically converts to the Apache 2.0 open-source license **six (6) months** after its publication date; tagged GitHub releases are the canonical published versions for that timeline.
 
 A legal license does not by itself create architectural trust. In the era of AI, trust requires operational transparency. To bridge that gap, NoéMI establishes the **Transparent Source Guarantee**.
 
@@ -28,4 +28,4 @@ If a deployment carries the **NoéMI Transparent™** mark, it guarantees five a
 
 ## Usage of the Term
 
-Anyone may use the NoéMI code under the terms of the FSL — no permission needed. However, you may only describe your deployment or architecture as **"NoéMI Transparent"** if it adheres to all five clauses above. Legal rights flow from the FSL; trust and norms flow from the Transparent Source Guarantee. NewPush maintains this definition and is the arbiter of the mark's use.
+Anyone may use the NoéMI code under the terms of `BUSL-1.1` — no permission needed. However, you may only describe your deployment or architecture as **"NoéMI Transparent"** if it adheres to all five clauses above. Legal rights flow from `BUSL-1.1`; trust and norms flow from the Transparent Source Guarantee. NewPush maintains this definition and is the arbiter of the mark's use.

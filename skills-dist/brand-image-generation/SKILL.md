@@ -1,7 +1,7 @@
 ---
 name: brand-image-generation
 description: "Generate an image for a social post or a direct request so that it can be published under the organisation's name. Image models draw text and logos badly and confidently: a misspelt headline, an invented date, a logo that is almost right. Use when the task matches this skill's Purpose and Inputs."
-license: FSL-1.1-Apache-2.0
+license: BUSL-1.1
 metadata:
   author: project-noemi
   governance: "NoéMI 4D"
@@ -14,8 +14,8 @@ metadata:
 > **Generated file — do not edit.** Built from [`skills/marketing/brand-image-generation.md`](https://github.com/project-noemi/agents/blob/main/skills/marketing/brand-image-generation.md)
 > in [project-noemi/agents](https://github.com/project-noemi/agents) by `node scripts/generate_all.js`.
 >
-> **License:** Functional Source License, Version 1.1, Apache 2.0 Future
-> License (FSL-1.1-Apache-2.0) — see [LICENSE](https://github.com/project-noemi/agents/blob/main/LICENSE)
+> **License:** Business Source License 1.1 (Apache 2.0 Change License,
+> 6-month Change Date, BUSL-1.1) — see [LICENSE](https://github.com/project-noemi/agents/blob/main/LICENSE)
 > before redistribution or commercial use.
 
 # Brand Image Generation — Marketing Skill

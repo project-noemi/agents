@@ -162,7 +162,7 @@ Lifecycle docs, templates, and governance text must not reorder these dimensions
 
 ### 11. Licensing Posture Is a First-Class Requirement
 
-- The repository is licensed under **Functional Source License, Version 1.1, Apache 2.0 Future License (FSL-1.1-Apache-2.0)** per Decision [2026-07-05-0004]. `LICENSE` MUST carry the canonical FSL header and SPDX identifier; `package.json` MUST declare `"license": "FSL-1.1-Apache-2.0"`; `docs/TRANSPARENT_SOURCE.md` MUST be present as the canonical definition of the NoéMI Transparent™ mark and its five-clause guarantee.
+- The repository is licensed under **Business Source License 1.1 (BUSL-1.1)** (Licensor: TheNewPush, LLC; 6-month Change Date converting to Apache-2.0; updated 2026-12-29 from FSL-1.1-Apache-2.0). `LICENSE` MUST carry the canonical BUSL-1.1 header and SPDX identifier; `package.json` MUST declare `"license": "BUSL-1.1"`; `docs/TRANSPARENT_SOURCE.md` MUST be present as the canonical definition of the NoéMI Transparent™ mark and its five-clause guarantee.
 - `scripts/audit-repo.js` MUST verify (Decision [2026-07-13-0002]) that all three artifacts are present and consistent; any drift is a fatal audit failure. This prevents a future contributor from silently changing the license posture without tripping the governance gate.
 - The FSL two-year conversion clock runs per published tagged release (see the "FSL Conversion Clock Has No Tagged Release Anchor" limitation for the current anchoring gap).
 

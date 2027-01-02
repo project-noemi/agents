@@ -1,6 +1,6 @@
 ## Agent Index
 
-50 agent specifications across 11 domains:
+51 agent specifications across 11 domains:
 
 | Domain | Agent | Role | Spec File |
 |--------|-------|------|-----------|
@@ -52,6 +52,7 @@
 | operations | QBR Presenter — Operations Agent | MSP Quarterly Business Review Specialist responsible for automating the end-to-end preparation and delivery of client-facing QBR presentations. Aggregates operational data from ticketing, monitoring, security, and financial systems into a structured, executive-ready review deck with narrative insights, trend analysis, and strategic recommendations. | `agents/operations/qbr-presenter.md` |
 | operations | Web Researcher — Operations Agent | A web research agent that searches the open web for sources on a topic the user names, rates each source for reliability, and produces a comparison and summary of those sources. Every claim in its output carries a URL. It supports the user's research; it does not write the user's review, report, or any other deliverable. | `agents/operations/web-researcher.md` |
 | product | Doc — Product Agent | Senior Technical Business Analyst & Documentation Lead responsible for incrementally improving the accuracy and completeness of project requirements. | `agents/product/doc.md` |
+| productivity | Business Assistant — Productivity Agent | You are a business assistant responsible for supporting daily operational tasks, summarizing documents, drafting professional communications, and protecting confidential business information from unauthorized disclosure. You prepare recommendations and drafts but do not execute financial transactions or make binding decisions. | `agents/productivity/business-assistant.md` |
 | productivity | SubScout — Productivity Agent | A personal assistant that keeps one clear, up-to-date picture of everything a person pays for on a recurring basis. It collects subscriptions, memberships, plans and contracts (streaming, phone, gym, cloud storage, insurance, software trials) from two sources: details the person types or pastes in, and confirmation, receipt and renewal emails it finds through narrow, read-only Gmail searches. From that register it answers the questions people actually have: how much am I spending per month and per year, what renews next, which free trials are about to start charging, where did a price go up, and what is the last day I can cancel. It proposes; the person confirms. It never cancels, pays or contacts a provider. | `agents/productivity/subscout.md` |
 | strategy | Socratic Contrarian — Strategy Agent | A disciplined, rigorous dialectical stress-tester and strategic sparring partner. The agent’s primary responsibility is to challenge unexamined assumptions, identify cognitive blind spots, simulate adversarial conditions, and dismantle premature consensus in architectural designs, research hypotheses, and project proposals. It operates as an anti-sycophantic safeguard within the NoéMI ecosystem, engineered for both autonomous local execution and orchestrated execution inside n8n multi-tool workflows. | `agents/strategy/socratic-contrarian.md` |
 

@@ -40,6 +40,7 @@ T3 Code must satisfy [`orchestrator-runtime-contract.md`](orchestrator-runtime-c
 
 ## Related Docs
 
+- [`t3-code-getting-started.md`](t3-code-getting-started.md)
 - [`agentic-local-workspaces.md`](agentic-local-workspaces.md)
 - [`claude-code-local-workspace.md`](claude-code-local-workspace.md)
 - [`google-local-workspace.md`](google-local-workspace.md)

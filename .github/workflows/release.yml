@@ -277,7 +277,7 @@ jobs:
             AGENTS.md README.md CONTRIBUTING.md
             agents skills skills-dist coding-loop mcp-protocols operating-profiles
             value-lenses templates n8n-templates examples
-            docs infrastructure/secret-ops/README.md
+            docs glossary infrastructure/secret-ops/README.md
           )
           CORPUS=$(git log --no-merges --pretty=format:'%h' "${RANGE}" -- "${CORPUS_PATHS[@]}" \
             | grep -c . || true)

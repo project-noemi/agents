@@ -74,6 +74,117 @@ test('look-alike checks from another app are ignored, so they cannot open the ga
     assert.equal(evaluateStageGate([...spoof, run('AI Review (all gates)', 'failure')]).state, 'fail');
 });
 
+// --- Waiting is not a verdict (Decision [2026-12-27-0002]) ---
+
+const suite = (id, advisory, gates, allGates = gates) => {
+    const extra = { check_suite: { id } };
+    const runs = [run('AI Review (advisory)', advisory, extra)];
+    if (gates !== undefined) runs.push(...STAGE_GATES.map((g) => run(`AI Review (${g})`, gates, extra)));
+    if (allGates !== undefined) runs.push(run('AI Review (all gates)', allGates, extra));
+    return runs;
+};
+
+test('"Waiting for AI review" failures are pending, never a verdict and never a pass', () => {
+    const r = evaluateStageGate(suite(1, 'failure', 'failure'));
+    assert.equal(r.state, 'pending');
+    assert.equal(r.pass, false);
+    assert.match(r.reason, /no AI review has completed.*AI Review \(code\)=failure/);
+    assert.equal(evaluateStageGate([...suite(1, 'failure', 'failure'), ...suite(2, null)]).state, 'pending');
+});
+
+test('a completed review that failed or halted is final at once, beside waiting checks too', () => {
+    assert.equal(evaluateStageGate(suite(1, 'success', 'failure')).state, 'fail');
+    assert.equal(evaluateStageGate([...suite(1, 'failure', 'failure'), ...suite(2, 'success', 'failure')]).state, 'fail');
+});
+
+test('a halt stays final when a later waiting run replaces its checks (PR #949)', () => {
+    const halt = suite(1, 'success', 'failure');
+    const rerunning = suite(2, null);
+    assert.equal(evaluateStageGate([...halt, ...rerunning]).state, 'pending');
+    assert.equal(evaluateStageGate([...halt, ...suite(2, 'failure', 'failure')]).state, 'fail');
+});
+
+test('a newer waiting run after a pass is a wait, not a pass', () => {
+    const r = evaluateStageGate([...suite(1, 'success', 'success'), ...suite(2, 'failure', 'failure')]);
+    assert.equal(r.state, 'pending');
+    assert.equal(r.pass, false);
+    assert.match(r.reason, /a newer run is waiting/);
+});
+
+test('one real failure is final even when the other failures are only waiting', () => {
+    const review = [run('AI Review (advisory)', 'success', { check_suite: { id: 1 } }), run('AI Review (all gates)', 'failure', { check_suite: { id: 1 } })];
+    const waiting = suite(2, 'failure', 'failure', null).filter((r) => r.name !== 'AI Review (all gates)');
+    assert.equal(evaluateStageGate([...waiting, ...review]).state, 'fail');
+});
+
+test('a re-run attempt is unsettled until its own "all gates" reports', () => {
+    const old = suite(1, 'success', 'failure');
+    const rerun = run('AI Review (advisory)', 'success', { check_suite: { id: 1 } });
+    assert.equal(evaluateStageGate([...old, rerun]).state, 'pending');
+});
+
+test('an advisory look-alike from another app cannot turn a failure into a wait', () => {
+    const fake = run('AI Review (advisory)', null, { check_suite: { id: 9 }, app: { slug: 'some-other-app' } });
+    assert.equal(evaluateStageGate([...suite(1, 'success', 'failure'), fake]).state, 'fail');
+});
+
+test('caller-prefixed checks are classified the same way', () => {
+    const prefixed = (runs) => runs.map((r) => ({ ...r, name: `review / ${r.name}` }));
+    assert.equal(evaluateStageGate(prefixed(suite(1, 'failure', 'failure'))).state, 'pending');
+    assert.equal(evaluateStageGate(prefixed(suite(1, 'success', 'failure'))).state, 'fail');
+});
+
+test('replay of PR #907: every moment is a wait until the review passes', () => {
+    // Real check runs for head 411bbac8d570: [id, suite, name, conclusion, created/started, completed] in seconds after 18:50:00Z.
+    const W = 141016513428;
+    const R = 141016578387;
+    const rows = [
+        [161275211657, W, 'advisory', 'failure', 59, 68],
+        [161275283250, R, 'advisory', 'success', 71, 118],
+        [161275307254, W, 'code', 'failure', 75, 78],
+        [161275307260, W, 'premise', 'failure', 74, 77],
+        [161275307289, W, 'compliance', 'failure', 74, 77],
+        [161275307334, W, 'framing', 'failure', 74, 79],
+        [161275374497, W, 'all gates', 'failure', 86, 88],
+        [161275629840, R, 'compliance', 'success', 126, 130],
+        [161275629853, R, 'code', 'success', 125, 129],
+        [161275629869, R, 'premise', 'success', 125, 129],
+        [161275629894, R, 'framing', 'success', 124, 127],
+        [161275704560, R, 'all gates', 'success', 137, 140],
+    ];
+    for (let t = 59; t <= 145; t += 1) {
+        const visible = rows.filter((r) => r[4] <= t).map(([id, suiteId, name, conclusion, , done]) => ({
+            id, name: `AI Review (${name})`, app: actions, check_suite: { id: suiteId },
+            status: t >= done ? 'completed' : 'in_progress', conclusion: t >= done ? conclusion : null,
+        }));
+        const { state } = evaluateStageGate(visible);
+        if (t >= 140) assert.equal(state, 'pass', `t=${t}`);
+        else assert.ok(['pending', 'missing'].includes(state), `t=${t}: ${state}`);
+    }
+});
+
+test('main: waits through waiting checks, then exits 0 on the pass; exits 1 if no review arrives', async () => {
+    const head = 'e'.repeat(40);
+    let polls = 0;
+    const waiting = suite(1, 'failure', 'failure');
+    const passed = [...waiting, ...suite(2, 'success', 'success')];
+    // No real sleep: withFetch captures stdout, and the test runner writes to it while a timer is pending.
+    const savedSetTimeout = global.setTimeout;
+    global.setTimeout = (fn) => queueMicrotask(fn);
+    let ok;
+    try {
+        ok = await withFetch(() => { polls += 1; return { check_runs: polls === 1 ? waiting : passed }; },
+            () => main(['--repo', 'o/r', '--sha', head, '--wait-seconds', '60', '--interval-seconds', '1']));
+    } finally {
+        global.setTimeout = savedSetTimeout;
+    }
+    assert.equal(polls, 2);
+    assert.equal(ok.code, 0);
+    const none = await withFetch(() => ({ check_runs: waiting }), () => main(['--repo', 'o/r', '--sha', head]));
+    assert.equal(none.code, 1);
+    assert.equal(none.out.state, 'pending');
+});
+
 test('parseArgs validates input and rejects unknown flags', () => {
     assert.deepEqual(parseArgs(['--repo', 'o/r', '--pr', '12', '--wait-seconds', '60']),
         { repo: 'o/r', pr: '12', sha: '', waitSeconds: 60, intervalSeconds: 30 });

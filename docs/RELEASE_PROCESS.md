@@ -177,6 +177,12 @@ passes only when `AI Review (all gates)` succeeded for that commit. If that
 check is absent, it passes only when all four per-stage checks (premise,
 framing, code, compliance) succeeded.
 
+In `on-demand` mode the promotion PR first shows failed gate checks that only
+mean "Waiting for AI review". The gate keeps waiting on those, and on a review
+that is still running or reporting. A completed review that failed or halted
+holds the promotion at once. If no review has completed when the 10 minutes
+end, the promotion is held (Decision [2026-12-27-0002]).
+
 If the gate is not met (a failed, skipped, halted, timed-out or missing stage,
 or the script itself is missing), the run:
 

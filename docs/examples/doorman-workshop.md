@@ -1,10 +1,10 @@
 # Doorman: Small AI Guarding Big AI
 
-**Project Noemi — Workshop Handout**
-**For Noemi Week 3 — Discernment: Test the Safeguards**
+**Project NoéMI — Workshop Handout**
+**For NoéMI Week 3 — Discernment: Test the Safeguards**
 **Audience:** business leaders and practitioners · **Length:** 60 minutes
 
-> The core Noemi point: everything an agent reads goes into its context — including text that was never meant as an instruction.
+> The core NoéMI point: everything an agent reads goes into its context — including text that was never meant as an instruction.
 
 ## 1. Hook — 5 minutes: Let the agent fail, safely
 
@@ -101,7 +101,7 @@ From Pinata, 21 April 2026: most agents expose API keys in `.env` files, context
 
 Pair this with Doorman: **1Claw protects the secrets at rest / in transit, Doorman protects the agent in action.**
 
-## 7. Noemi mapping — take-home
+## 7. NoéMI mapping — take-home
 
 - **Phase 0 Security Baseline:** Doorman + 1Claw as the perimeter.
 - **Week 3 Discernment:** red-team scenarios using the use-vs-mention pairs.

@@ -345,11 +345,14 @@ changes:
    or from a completed `pull_request_target` run of `.github/workflows/ai-review.yml`)
    and mirrors its exact per-gate verdicts at zero model cost.
 2. **Automatic re-run via `workflow_run` (`.github/workflows/ai-review-reconcile.yml`):**
-   When a `pull_request_target` run of `"AI Review (advisory)"` completes with
-   `AI Review (advisory)` = `success`, this separate workflow (holding
+   When a `pull_request_target` or `workflow_dispatch` run of `"AI Review (advisory)"`
+   completes with `AI Review (advisory)` = `success`, this separate workflow (holding
    `actions: write`, so `ai-review.yml` and `@main` fleet callers need no new
    permissions) automatically re-runs any failed/cancelled `pull_request` run on
-   the same head SHA. Fleet repositories requiring `review / AI Review (advisory)`
+   the reviewed PR head SHA. `workflow_dispatch` checks attach to the selected
+   branch SHA, so the reconciler reads the `NOEMI_REVIEW_PR` / `HEAD` marker from
+   the advisory job log and re-runs the waiting suite on that PR head. Fleet
+   repositories requiring `review / AI Review (advisory)`
    or `review / AI Review (all gates)` in `on-demand` mode can deploy
    `templates/ci/ai-review-reconcile.yml` for zero-click reconciliation (or
    click **Re-run all jobs** on the waiting `pull_request` run).
@@ -363,6 +366,10 @@ changes:
 - **Manual (UI or CLI):** add the **`ai-review`** label to the PR
   (`gh pr edit <number> --add-label ai-review`), or run
   `gh workflow run ai-review.yml -f pr=<number>`.
+  If **`ai-review`** is already on the PR, GitHub does not emit another
+  `labeled` event. Remove the label and add it again, push while the leftover
+  label remains (on-demand now treats that as a request), or use
+  `workflow_dispatch`.
 - **Automation (release promotion & merge gate):**
   - `.github/workflows/release.yml` automatically applies the `ai-review` label
     to `develop -> main` promotion PRs when `AI_REVIEW_TRIGGER != 'auto'`.

@@ -10,7 +10,9 @@
  *   invoke the model — they place the PR in a fail-closed "Waiting for AI
  *   review" state (mirroring "waiting for human review") until a human or
  *   automation explicitly requests review via the `ai-review` label or
- *   `workflow_dispatch`.
+ *   `workflow_dispatch`. A leftover `ai-review` label on `synchronize` or
+ *   `reopened` is still a request: GitHub emits no second `labeled` event
+ *   when the label is already present.
  *
  *   Any repository or private fork that prefers automatic review on every
  *   in-repo push sets `AI_REVIEW_TRIGGER=auto` (org or repo Actions variable,
@@ -86,21 +88,25 @@ function evaluateTrigger(ctx) {
         reason: `explicit '${TRIGGER_LABEL}' label request`,
       };
     }
-    if (action !== 'labeled' && mode === 'auto' && labels.includes(TRIGGER_LABEL)) {
+    // A leftover `ai-review` label is still a review request. GitHub does not
+    // emit `labeled` when the label is already present, so on-demand mode must
+    // also run on synchronize/reopened while the label remains. The label is
+    // consumed after the run, so later WIP pushes return to waiting.
+    if (action !== 'labeled' && labels.includes(TRIGGER_LABEL)) {
       return {
         mode,
         decision: 'run',
-        consumeLabel: false,
-        reason: `auto mode: '${TRIGGER_LABEL}' trust-signal label remains on PR`,
+        consumeLabel: mode === 'on-demand',
+        reason: mode === 'auto'
+          ? `auto mode: '${TRIGGER_LABEL}' trust-signal label remains on PR`
+          : `on-demand mode: leftover '${TRIGGER_LABEL}' label is still a review request`,
       };
     }
     return {
       mode,
       decision: 'skip',
       consumeLabel: false,
-      reason: mode === 'on-demand'
-        ? `on-demand mode ignores pull_request_target '${action || 'unknown'}' without '${TRIGGER_LABEL}' label addition`
-        : `pull_request_target '${action || 'unknown'}' without '${TRIGGER_LABEL}' label`,
+      reason: `pull_request_target '${action || 'unknown'}' without '${TRIGGER_LABEL}' label`,
     };
   }
 

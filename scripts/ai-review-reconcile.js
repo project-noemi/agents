@@ -464,13 +464,76 @@ async function checkPr({ repo, pr, headSha, outResult, outHalt, token, fetchImpl
   };
 }
 
+const DISPATCH_MARKER_RE = /NOEMI_REVIEW_PR=(\d+)\s+HEAD=([0-9a-f]{40})/i;
+
+/**
+ * workflow_dispatch runs attach checks to the selected branch SHA, not the
+ * reviewed PR head. Recover the PR head from the advisory job log marker.
+ * @param {string} logs
+ * @returns {{ pr: string, headSha: string } | null}
+ */
+function extractDispatchReviewTarget(logs) {
+  const match = DISPATCH_MARKER_RE.exec(String(logs || ''));
+  if (!match) return null;
+  return { pr: match[1], headSha: match[2].toLowerCase() };
+}
+
+async function ghRequestText(apiPath, { token = '', fetchImpl = fetch } = {}) {
+  return withRetry(async () => {
+    const headers = {
+      Accept: 'application/vnd.github+json',
+      'X-GitHub-Api-Version': '2022-11-28',
+    };
+    if (token) headers.Authorization = `Bearer ${token}`;
+    const res = await fetchImpl(`${API}${apiPath}`, { method: 'GET', headers, redirect: 'follow' });
+    if (!res.ok) {
+      const text = await res.text().catch(() => '');
+      const err = new Error(`GET ${apiPath} → ${res.status} ${text.slice(0, 200)}`);
+      err.status = res.status;
+      throw err;
+    }
+    return res.text();
+  }, {
+    maxRetries: 3,
+    baseDelayMs: 1000,
+    maxDelayMs: 8000,
+    retryIf: isTransientStatus,
+  });
+}
+
+async function resolveReconcileHeadSha({ repo, triggerRunId, headSha, token, fetchImpl }) {
+  const run = await ghRequest(`/repos/${repo}/actions/runs/${triggerRunId}`, { token, fetchImpl });
+  const event = String((run && run.event) || '');
+  if (event !== 'workflow_dispatch') {
+    return String(headSha || (run && run.head_sha) || '').toLowerCase();
+  }
+
+  const jobs = await ghPaginate(
+    `/repos/${repo}/actions/runs/${triggerRunId}/jobs`,
+    (body) => (body && Array.isArray(body.jobs) ? body.jobs : []),
+    { token, maxPages: 3, fetchImpl },
+  );
+  const advisory = jobs.find((job) => ADVISORY_JOB_RE.test(String((job && job.name) || '')));
+  if (!advisory || !advisory.id) {
+    throw new Error('workflow_dispatch run has no AI Review (advisory) job to resolve the PR head');
+  }
+  const logs = await ghRequestText(`/repos/${repo}/actions/jobs/${advisory.id}/logs`, { token, fetchImpl });
+  const target = extractDispatchReviewTarget(logs);
+  if (!target) {
+    throw new Error('workflow_dispatch logs did not record NOEMI_REVIEW_PR/HEAD');
+  }
+  return target.headSha;
+}
+
 async function rerunWaiting({ repo, triggerRunId, workflowId, headSha, dryRun = false, token, fetchImpl = fetch }) {
-  const expected = String(headSha || '').toLowerCase();
   if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) throw new Error('--repo owner/name is required');
   if (!/^\d+$/.test(String(triggerRunId || ''))) throw new Error('--trigger-run-id must be a positive integer');
   if (!/^\d+$/.test(String(workflowId || ''))) throw new Error('--workflow-id must be a positive integer');
-  if (!SHA_RE.test(expected)) throw new Error('--head-sha must be a 40-character lowercase hex SHA');
   if (!token && !dryRun) throw new Error('GH_TOKEN (or GITHUB_TOKEN) is required');
+  const expected = dryRun && SHA_RE.test(String(headSha || '').toLowerCase())
+    ? String(headSha).toLowerCase()
+    : await resolveReconcileHeadSha({ repo, triggerRunId, headSha, token, fetchImpl });
+  if (!SHA_RE.test(expected)) throw new Error('--head-sha must be a 40-character lowercase hex SHA');
 
   const triggerJobs = await ghPaginate(
     `/repos/${repo}/actions/runs/${triggerRunId}/jobs`,
@@ -618,6 +681,7 @@ module.exports = {
   extractCommentReconciliation,
   advisoryJobSucceeded,
   extractWorkflowRunReconciliation,
+  extractDispatchReviewTarget,
   selectPullRequestRunsToRerun,
   checkPr,
   rerunWaiting,

@@ -17,8 +17,9 @@
 # SAFETY
 #   - `workflow_run` always executes the trusted workflow from the default branch,
 #     never PR code.
-#   - Only acts when the triggering run is `pull_request_target` (never on
-#     `pull_request` runs, so re-running `pull_request` runs cannot recurse).
+#   - Only acts when the triggering run is `pull_request_target` or
+#     `workflow_dispatch` (never on `pull_request` runs, so re-running
+#     `pull_request` runs cannot recurse).
 #   - Only re-runs failed/cancelled `pull_request` runs for the exact same head
 #     SHA after verifying `AI Review (advisory)` actually succeeded on the
 #     triggering run.
@@ -43,7 +44,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     if: |
-      github.event.workflow_run.event == 'pull_request_target' &&
+      (github.event.workflow_run.event == 'pull_request_target' || github.event.workflow_run.event == 'workflow_dispatch') &&
       github.event.workflow_run.conclusion != 'cancelled' &&
       github.event.workflow_run.conclusion != 'skipped'
     steps:

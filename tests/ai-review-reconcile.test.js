@@ -14,6 +14,7 @@ const {
     extractCommentReconciliation,
     advisoryJobSucceeded,
     extractWorkflowRunReconciliation,
+    extractDispatchReviewTarget,
     selectPullRequestRunsToRerun,
     checkPr,
     rerunWaiting,
@@ -228,6 +229,14 @@ test('extractWorkflowRunReconciliation accepts only completed pull_request_targe
     assert.deepEqual(none, { found: false });
 });
 
+test('extractDispatchReviewTarget reads the workflow_dispatch PR head marker', () => {
+    assert.deepEqual(
+        extractDispatchReviewTarget('noise\nNOEMI_REVIEW_PR=836 HEAD=d9359b572576b7ade3cb7db10804d8af529c1c8c\n'),
+        { pr: '836', headSha: HEAD },
+    );
+    assert.equal(extractDispatchReviewTarget('no marker here'), null);
+});
+
 test('advisoryJobSucceeded and selectPullRequestRunsToRerun enforce strict filters', () => {
     assert.equal(advisoryJobSucceeded([{ name: 'AI Review (advisory)', status: 'completed', conclusion: 'success' }]), true);
     assert.equal(advisoryJobSucceeded([{ name: 'review / AI Review (advisory)', status: 'completed', conclusion: 'success' }]), true);
@@ -335,9 +344,17 @@ test('rerunWaiting skips when advisory did not succeed, and re-runs failed pull_
         workflowId: '999',
         headSha: HEAD,
         token: 'tok',
-        fetchImpl: async () => jsonResponse({
-            jobs: [{ name: 'AI Review (advisory)', status: 'completed', conclusion: 'skipped' }],
-        }),
+        fetchImpl: async (url) => {
+            if (url.includes('/actions/runs/51933557164/jobs')) {
+                return jsonResponse({
+                    jobs: [{ name: 'AI Review (advisory)', status: 'completed', conclusion: 'skipped' }],
+                });
+            }
+            if (url.includes('/actions/runs/51933557164')) {
+                return jsonResponse({ event: 'pull_request_target', head_sha: HEAD });
+            }
+            throw new Error(`unexpected call: ${url}`);
+        },
     });
     assert.equal(skipped.skipped, true);
     assert.deepEqual(skipped.rerun, []);
@@ -354,6 +371,9 @@ test('rerunWaiting skips when advisory did not succeed, and re-runs failed pull_
                 return jsonResponse({
                     jobs: [{ name: 'AI Review (advisory)', status: 'completed', conclusion: 'success' }],
                 });
+            }
+            if (url.includes('/actions/runs/52036465545')) {
+                return jsonResponse({ event: 'pull_request_target', head_sha: HEAD });
             }
             if (url.includes('/actions/workflows/999/runs')) {
                 return jsonResponse({
@@ -410,6 +430,7 @@ test('reconciler script and workflow are in the governance carve-out and wired c
         assert.match(wf, /workflows: \["AI Review \(advisory\)"\]/);
         assert.match(wf, /actions: write/);
         assert.match(wf, /github\.event\.workflow_run\.event == 'pull_request_target'/);
+        assert.match(wf, /github\.event\.workflow_run\.event == 'workflow_dispatch'/);
         assert.match(wf, /scripts\/ai-review-reconcile\.js rerun-waiting/);
     }
     assert.match(reconcileTpl, /repository: project-noemi\/agents/);
